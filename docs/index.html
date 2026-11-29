@@ -51,6 +51,7 @@
   .sheet-head{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line);gap:12px}
   .sheet-body{padding:12px;overflow:auto}
   .mapimg{text-align:center;margin-bottom:12px} .mapimg img{max-width:100%;max-height:420px;border-radius:10px;image-rendering:pixelated}
+  @media (max-width:820px){ .panel[style*="span 2"]{grid-column:1/-1 !important} }
   .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:0 24px}
   .chart{width:100%;height:auto;display:block}
   .chart text{fill:var(--muted);font-size:11px}
@@ -378,7 +379,7 @@ function renderMapView(){
 
   return search + `<div class="grid">
     <div class="panel"><h2>${esc(mKo(MAPSEL))} <span class="m">· ${esc(modeKo(games[0]?.mode))}</span></h2>${mapImg(MAPSEL, games)}</div>
-    <div class="panel"><h2>우리 성적</h2>
+    <div class="panel" style="grid-column:span 2;min-width:0"><h2>우리 성적</h2>
       <div class="cards" style="grid-template-columns:repeat(3,1fr)">
         <div class="card"><div class="k">판수</div><div class="v">${ts.n}</div></div>
         <div class="card"><div class="k">승 / 패</div><div class="v"><span class="w">${ts.w}</span> / <span class="l">${ts.l}</span></div></div>
