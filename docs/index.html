@@ -43,6 +43,8 @@
   .clickcard{cursor:pointer} .clickcard:hover{border-color:var(--accent)}
   tr.danger td{background:rgba(240,86,106,.13)} tr.danger td:first-child{box-shadow:inset 3px 0 0 var(--lose)}
   .pill.bad{background:#4a1d25;color:#ff8a9a}
+  .pill.good{background:#173d2c;color:#6ee7a8}
+  tr.easy td{background:rgba(62,207,142,.11)} tr.easy td:first-child{box-shadow:inset 3px 0 0 var(--win)}
   #modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:50;align-items:flex-start;justify-content:center;padding:40px 16px;overflow:auto}
   #modal.show{display:flex}
   .sheet{background:var(--panel);border:1px solid var(--line);border-radius:14px;width:min(760px,100%);max-height:calc(100vh - 80px);display:flex;flex-direction:column}
@@ -206,9 +208,11 @@ function wrCell(s){ return `<td class="num">${s.w}-${s.l}${s.d?`-${s.d}`:""}</td
 function table(title, rows, label, filterKey, fmt=x=>x, extra, full, warn){
   if(!rows.length) return `<div class="panel"${full?' style="grid-column:1/-1"':''}><h2>${title}</h2><div class="empty">데이터 없음</div></div>`;
   const head = `<tr><th>${label}</th><th class="num">판</th><th class="num">승-패</th><th class="num">승률</th>${extra?`<th class="num">${extra[0]}</th>`:""}</tr>`;
-  const bad = r => warn && (r.w+r.l)>0 && r.wr<33;
-  const body = rs => rs.map(r=>`<tr class="${filterKey?"click":""} ${bad(r)?"danger":""}" ${filterKey?`data-detail="${filterKey}" data-val="${esc(r.k)}" title="클릭하면 해당 경기 보기"`:""}>
-      <td>${fmt(r.k)}${bad(r)?' <span class="pill bad">천적</span>':""}</td><td class="num">${r.n}</td>${wrCell(r)}${extra?`<td class="num">${extra[1](r)}</td>`:""}</tr>`).join("");
+  // 상대 브롤러 배지: 3판 이상 붙었을 때만. 20% 미만 = 니애미 🖕, 80% 이상 = ㅈ밥 👎
+  const tag = r => !warn || r.n<3 || (r.w+r.l)===0 ? "" : r.wr<20 ? "bad" : r.wr>=80 ? "good" : "";
+  const badge = r => ({bad:' <span class="pill bad">니애미 🖕</span>', good:' <span class="pill good">ㅈ밥 👎</span>'})[tag(r)] || "";
+  const body = rs => rs.map(r=>`<tr class="${filterKey?"click":""} ${tag(r)==="bad"?"danger":tag(r)==="good"?"easy":""}" ${filterKey?`data-detail="${filterKey}" data-val="${esc(r.k)}" title="클릭하면 해당 경기 보기"`:""}>
+      <td>${fmt(r.k)}${badge(r)}</td><td class="num">${r.n}</td>${wrCell(r)}${extra?`<td class="num">${extra[1](r)}</td>`:""}</tr>`).join("");
   if(full){ // 전체 다 보이게: 스크롤 없이 여러 열로 나눠서
     const cols = Math.min(3, Math.ceil(rows.length/8)) || 1, per = Math.ceil(rows.length/cols);
     const chunks = Array.from({length:cols},(_,i)=>rows.slice(i*per,(i+1)*per)).filter(c=>c.length);
@@ -261,7 +265,7 @@ function renderPlayer(tag){
     ${table("모드별", group(list,b=>b.mode), "모드", "mode", k=>esc(modeKo(k)))}
     ${table("맵별", group(list,b=>b.map), "맵", "map", k=>esc(mKo(k)))}
     ${table("팀원별 (2판 이상)", mateRows, "팀원", null, k=>esc(mateName[k]||k)+(tracked.has(k)?' <span class="pill duo">친구</span>':""))}
-    ${table(`상대 브롤러별 (내 승률 · 전체 ${group(list,b=>b.opponents.map(o=>o.brawler)).length}종)`, group(list,b=>b.opponents.map(o=>o.brawler)), "상대 브롤러", "opp", k=>esc(bKo(k)), null, true, true)}
+    ${table(`상대 브롤러별 (내 승률 · 3판↑ 20%↓ 🖕 / 80%↑ 👎 · 전체 ${group(list,b=>b.opponents.map(o=>o.brawler)).length}종)`, group(list,b=>b.opponents.map(o=>o.brawler)), "상대 브롤러", "opp", k=>esc(bKo(k)), null, true, true)}
     ${table("시간대별 (KST)", group(list,b=>{const h=(b.date.getUTCHours()+9)%24; return `${String(h).padStart(2,"0")}시`;}).sort((a,b)=>a.k.localeCompare(b.k)), "시간", null)}
   </div>
   <div class="panel" style="margin-top:14px"><h2>최근 경기 (${list.length}판 중 ${Math.min(SHOWN,list.length)}판)</h2>
