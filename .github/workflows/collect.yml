@@ -2,7 +2,7 @@ name: collect
 
 on:
   schedule:
-    - cron: "*/5 * * * *"    # 5분마다 (GitHub 최소 간격. 실제론 몇 분씩 밀릴 수 있음)
+    - cron: "*/30 * * * *"   # 예비용. 실제 5분 주기는 cron-job.org가 workflow_dispatch로 깨움
   workflow_dispatch: {}       # Actions 탭에서 수동 실행 버튼
 
 permissions:
