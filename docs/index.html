@@ -40,6 +40,9 @@
   .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:3px}
   .w{color:var(--win)} .l{color:var(--lose)} .d{color:var(--draw)} .m{color:var(--muted)}
   .scroll{max-height:360px;overflow:auto}
+  .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:0 24px}
+  .chart{width:100%;height:auto;display:block}
+  .chart text{fill:var(--muted);font-size:11px}
   .heat{display:flex;gap:3px;overflow-x:auto;padding-bottom:4px}
   .heat .col{display:flex;flex-direction:column;gap:3px}
   .heat .c{width:13px;height:13px;border-radius:3px;background:#222736}
@@ -72,7 +75,10 @@ const modeKo = m => MODE_KO[m] || m || "?";
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pct = (a,b) => b ? Math.round(a/b*1000)/10 : 0;
 
-let DATA = null, VIEW = null, SHOWN = 30;
+let DATA = null, VIEW = null, SHOWN = 30, KO = {brawlers_by_id:{}, maps:{}};
+// 한국어 이름: 브롤러는 id로, 맵은 영어 이름으로 찾음. 없으면 영어 그대로
+const bKo = n => { if(!n) return ""; const id = DATA?.brawler_ids?.[n]; return (id && KO.brawlers_by_id[id]) || n; };
+const mKo = n => (n && KO.maps[n]) || n || "";
 const F = {period:"all", result:"", type:"", mode:"", map:"", brawler:"", party:"", star:false};
 
 function parseTime(s){ // 20251129T060000.000Z
@@ -83,6 +89,7 @@ function fmtTime(d){ return d.toLocaleString("ko-KR",{timeZone:"Asia/Seoul",mont
 
 async function load(){
   try{
+    if(!Object.keys(KO.maps).length){ try{ KO = await (await fetch("names_ko.json")).json(); }catch(e){} }
     DATA = await (await fetch("data.json?t="+Date.now())).json();
   }catch(e){ document.getElementById("main").innerHTML = `<div class="empty">data.json을 못 불러왔어. 첫 수집이 아직 안 돌았을 수 있어.</div>`; return; }
   const tracked = new Set(DATA.tracked.map(t=>t.tag));
@@ -176,13 +183,17 @@ const uniq = (list, f) => [...new Set(list.map(f).filter(Boolean))].sort();
 function wrBar(wr){ const c = wr>=55?"var(--win)":wr>=45?"var(--accent)":"var(--lose)"; return `<span class="bar"><i style="width:${wr}%;background:${c}"></i></span>`; }
 function wrCell(s){ return `<td class="num">${s.w}-${s.l}${s.d?`-${s.d}`:""}</td><td class="num"><b>${s.wr}%</b>${wrBar(s.wr)}</td>`; }
 
-function table(title, rows, label, filterKey, fmt=x=>x, extra){
-  if(!rows.length) return `<div class="panel"><h2>${title}</h2><div class="empty">데이터 없음</div></div>`;
-  return `<div class="panel"><h2>${title}</h2><div class="scroll"><table>
-    <tr><th>${label}</th><th class="num">판</th><th class="num">승-패</th><th class="num">승률</th>${extra?`<th class="num">${extra[0]}</th>`:""}</tr>
-    ${rows.map(r=>`<tr class="${filterKey?"click":""}" ${filterKey?`data-set="${filterKey}" data-val="${esc(r.k)}"`:""}>
-      <td>${fmt(r.k)}</td><td class="num">${r.n}</td>${wrCell(r)}${extra?`<td class="num">${extra[1](r)}</td>`:""}</tr>`).join("")}
-  </table></div></div>`;
+function table(title, rows, label, filterKey, fmt=x=>x, extra, full){
+  if(!rows.length) return `<div class="panel"${full?' style="grid-column:1/-1"':''}><h2>${title}</h2><div class="empty">데이터 없음</div></div>`;
+  const head = `<tr><th>${label}</th><th class="num">판</th><th class="num">승-패</th><th class="num">승률</th>${extra?`<th class="num">${extra[0]}</th>`:""}</tr>`;
+  const body = rs => rs.map(r=>`<tr class="${filterKey?"click":""}" ${filterKey?`data-set="${filterKey}" data-val="${esc(r.k)}"`:""}>
+      <td>${fmt(r.k)}</td><td class="num">${r.n}</td>${wrCell(r)}${extra?`<td class="num">${extra[1](r)}</td>`:""}</tr>`).join("");
+  if(full){ // 전체 다 보이게: 스크롤 없이 여러 열로 나눠서
+    const cols = Math.min(3, Math.ceil(rows.length/8)) || 1, per = Math.ceil(rows.length/cols);
+    const chunks = Array.from({length:cols},(_,i)=>rows.slice(i*per,(i+1)*per)).filter(c=>c.length);
+    return `<div class="panel" style="grid-column:1/-1"><h2>${title}</h2><div class="cols">${chunks.map(c=>`<table>${head}${body(c)}</table>`).join("")}</div></div>`;
+  }
+  return `<div class="panel"><h2>${title}</h2><div class="scroll"><table>${head}${body(rows)}</table></div></div>`;
 }
 
 function renderPlayer(tag){
@@ -196,14 +207,18 @@ function renderPlayer(tag){
     ${sel("result","결과",[["victory","승리"],["defeat","패배"],["draw","무승부"]])}
     ${sel("type","큐",uniq(all,b=>b.type).map(t=>[t,TYPE_KO[t]||t]))}
     ${sel("mode","모드",uniq(all,b=>b.mode).map(m=>[m,modeKo(m)]))}
-    ${sel("map","맵",uniq(all,b=>b.map).map(m=>[m,m]))}
-    ${sel("brawler","브롤러",uniq(all,b=>b.brawler).map(m=>[m,m]))}
+    ${sel("map","맵",uniq(all,b=>b.map).map(m=>[m,mKo(m)]))}
+    ${sel("brawler","브롤러",uniq(all,b=>b.brawler).map(m=>[m,bKo(m)]))}
     ${DATA.tracked.length>1?sel("party","파티",[["together","같이 한 판"],["solo","혼자 한 판"]]):""}
     <label class="chk"><input type="checkbox" data-f="star" ${F.star?"checked":""}>스타플레이어만</label>
     <button class="btn" id="reset">필터 초기화</button>
   </div>`;
 
+  const prof = (DATA.profiles||{})[tag] || {};
+  const d24 = eloDelta(tag, 24);
   const cards = `<div class="cards">
+    ${prof.rankedElo!=null?`<div class="card"><div class="k">경쟁전 점수 · ${esc(rankKo(prof.rankedRankName))}</div><div class="v">${prof.rankedElo} ${d24?`<span class="${d24>0?"w":"l"}" style="font-size:13px">${d24>0?"+":""}${d24} (24h)</span>`:""}</div></div>
+    <div class="card"><div class="k">시즌 최고</div><div class="v">${prof.highestSeasonRankedElo??"-"}</div></div>`:""}
     <div class="card"><div class="k">경기 수</div><div class="v">${s.n}</div></div>
     <div class="card"><div class="k">승 / 패${s.d?" / 무":""}</div><div class="v"><span class="w">${s.w}</span> / <span class="l">${s.l}</span>${s.d?` / <span class="d">${s.d}</span>`:""}</div></div>
     <div class="card"><div class="k">승률</div><div class="v">${s.wr}%</div></div>
@@ -218,12 +233,13 @@ function renderPlayer(tag){
   const tracked = new Set(DATA.tracked.map(t=>t.tag));
 
   return filters + cards + `<div class="grid">
+    ${eloPanel([tag])}
     <div class="panel" style="grid-column:1/-1"><h2>활동 (최근 16주, 칸 색 = 그날 승률 / 진하기 = 판 수)</h2>${heatmap(list)}</div>
-    ${table("브롤러별", group(list,b=>b.brawler), "브롤러", "brawler", esc, ["스타", r=>r.star])}
+    ${table("브롤러별", group(list,b=>b.brawler), "브롤러", "brawler", k=>esc(bKo(k)), ["스타", r=>r.star])}
     ${table("모드별", group(list,b=>b.mode), "모드", "mode", modeKo)}
-    ${table("맵별", group(list,b=>b.map), "맵", "map", esc)}
+    ${table("맵별", group(list,b=>b.map), "맵", "map", k=>esc(mKo(k)))}
     ${table("팀원별 (2판 이상)", mateRows, "팀원", null, k=>esc(mateName[k]||k)+(tracked.has(k)?' <span class="pill duo">친구</span>':""))}
-    ${table("상대 브롤러별 (내 승률)", group(list,b=>b.opponents.map(o=>o.brawler)), "상대 브롤러", null, esc)}
+    ${table(`상대 브롤러별 (내 승률 · 전체 ${group(list,b=>b.opponents.map(o=>o.brawler)).length}종)`, group(list,b=>b.opponents.map(o=>o.brawler)), "상대 브롤러", null, k=>esc(bKo(k)), null, true)}
     ${table("시간대별 (KST)", group(list,b=>{const h=(b.date.getUTCHours()+9)%24; return `${String(h).padStart(2,"0")}시`;}).sort((a,b)=>a.k.localeCompare(b.k)), "시간", null)}
   </div>
   <div class="panel" style="margin-top:14px"><h2>최근 경기 (${list.length}판 중 ${Math.min(SHOWN,list.length)}판)</h2>
@@ -231,6 +247,51 @@ function renderPlayer(tag){
     ${list.length>SHOWN?`<button class="btn" id="more">더 보기</button>`:""}
   </div>
   ${fetchLog()}`;
+}
+
+const RANK_KO = {BRONZE:"브론즈",SILVER:"실버",GOLD:"골드",DIAMOND:"다이아몬드",MYTHIC:"신화",LEGENDARY:"전설",MASTERS:"마스터",MASTER:"마스터",PRO:"프로"};
+const rankKo = n => n ? n.replace(/^[A-Z]+/, w=>RANK_KO[w]||w) : "";
+const LINE_COLORS = ["#f5b83d","#6fd3f5","#c58cff","#3ecf8e","#f0566a"];
+function eloChart(series, days){
+  const W=900, H=260, L=52, Rr=16, T=16, B=34;
+  const cut = days ? Date.now()-days*86400e3 : 0;
+  series = series.map(s=>{
+    const pts = s.points.map(p=>({t:new Date(p.at).getTime(), v:p.elo})).sort((a,b)=>a.t-b.t);
+    const before = pts.filter(p=>p.t<cut).pop();             // 기간 시작 시점 점수 이어붙이기
+    const inside = pts.filter(p=>p.t>=cut);
+    if(before) inside.unshift({t:Math.max(cut,before.t), v:before.v});
+    if(inside.length) inside.push({t:Date.now(), v:inside[inside.length-1].v}); // 지금까지 수평 연장
+    return {...s, pts:inside};
+  }).filter(s=>s.pts.length);
+  if(!series.length) return `<div class="empty">아직 점수 기록이 없어. 수집이 몇 번 돌면 그려져.</div>`;
+  const all = series.flatMap(s=>s.pts);
+  let t0=Math.min(...all.map(p=>p.t)), t1=Math.max(...all.map(p=>p.t)); if(t1-t0<3600e3) t0=t1-3600e3;
+  let v0=Math.min(...all.map(p=>p.v)), v1=Math.max(...all.map(p=>p.v)); const pad=Math.max(20,(v1-v0)*0.15); v0-=pad; v1+=pad;
+  const x=t=>L+(t-t0)/(t1-t0)*(W-L-Rr), y=v=>T+(1-(v-v0)/(v1-v0))*(H-T-B);
+  const step=Math.pow(10,Math.floor(Math.log10((v1-v0)/4))), nice=[1,2,5,10].map(k=>k*step).find(k=>(v1-v0)/k<=6)||step*10;
+  let grid="";
+  for(let v=Math.ceil(v0/nice)*nice; v<=v1; v+=nice) grid+=`<line x1="${L}" x2="${W-Rr}" y1="${y(v)}" y2="${y(v)}" stroke="#2a2f40"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${Math.round(v)}</text>`;
+  const fmtT=t=>new Date(t).toLocaleString("ko-KR",{timeZone:"Asia/Seoul",month:"numeric",day:"numeric",...((t1-t0)<2*86400e3?{hour:"2-digit"}:{})});
+  for(let i=0;i<=4;i++){ const t=t0+(t1-t0)*i/4; grid+=`<text x="${x(t)}" y="${H-10}" text-anchor="${i==0?"start":i==4?"end":"middle"}">${fmtT(t)}</text>`; }
+  const lines = series.map(s=>{
+    let d=""; s.pts.forEach((p,i)=>{ d += i? ` H${x(p.t).toFixed(1)} V${y(p.v).toFixed(1)}` : `M${x(p.t).toFixed(1)} ${y(p.v).toFixed(1)}`; });
+    const dots = s.pts.slice(0,-1).map(p=>`<circle cx="${x(p.t)}" cy="${y(p.v)}" r="3" fill="${s.color}"><title>${esc(s.name)} ${p.v} (${fmtT(p.t)})</title></circle>`).join("");
+    const last = s.pts[s.pts.length-1];
+    return `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2.2"/>${dots}<text x="${W-Rr}" y="${y(last.v)-6}" text-anchor="end" style="fill:${s.color};font-weight:700">${last.v}</text>`;
+  }).join("");
+  const legend = series.length>1 ? `<div class="legend">${series.map(s=>`<span style="color:${s.color}">━ ${esc(s.name)}</span>`).join("")}</div>` : "";
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}">${grid}${lines}</svg>${legend}`;
+}
+function eloPanel(tags){
+  const days = F.period==="all" ? 0 : Number(F.period);
+  const series = tags.map((t,i)=>({name:DATA.tracked.find(p=>p.tag===t)?.name||t, color:LINE_COLORS[DATA.tracked.findIndex(p=>p.tag===t)%5], points:(DATA.elo||{})[t]||[]}));
+  const periodSel = `<select data-f="period" style="float:right;margin-top:-4px">${[["all","전체 기간"],["1","24시간"],["7","7일"],["30","30일"]].map(([v,t])=>`<option value="${v}" ${F.period===v?"selected":""}>${t}</option>`).join("")}</select>`;
+  return `<div class="panel" style="grid-column:1/-1"><h2>경쟁전 점수 추이 ${periodSel}</h2>${eloChart(series, days)}</div>`;
+}
+function eloDelta(tag, hours){
+  const h=((DATA.elo||{})[tag]||[]); if(!h.length) return null;
+  const cut=Date.now()-hours*3600e3; const before=[...h].filter(p=>new Date(p.at).getTime()<cut).pop() || h[0];
+  return h[h.length-1].elo - before.elo;
 }
 
 function heatmap(list){
@@ -254,14 +315,14 @@ function heatmap(list){
 
 function battleRow(b){
   const res = {victory:["승리","w"],defeat:["패배","l"],draw:["무","d"]}[b.result]||[b.result,"m"];
-  const pl = p => `<div>${esc(p.name)} · <b>${esc(p.brawler)}</b> <span class="m">${p.power?`P${p.power}`:""}</span></div>`;
+  const pl = p => `<div>${esc(p.name)} · <b>${esc(bKo(p.brawler))}</b> <span class="m">${p.power?`P${p.power}`:""}</span></div>`;
   const me = DATA.tracked.find(t=>t.tag===b.player_tag);
   return `<div class="battle ${esc(b.result)}">
     <div class="${res[1]}"><b>${res[0]}</b><div class="m" style="font-size:11px">${fmtTime(b.date)}</div></div>
-    <div><b>${esc(b.brawler)}</b> <span class="m">· ${esc(modeKo(b.mode))} · ${esc(b.map||"")}</span>
+    <div><b>${esc(bKo(b.brawler))}</b> <span class="m">· ${esc(modeKo(b.mode))} · ${esc(mKo(b.map))}</span>
       <span class="pill">${esc(TYPE_KO[b.type]||b.type)}</span>${b.star_player?'<span class="pill star">★ 스타</span>':""}${b.together?`<span class="pill duo">${esc(b.mates.map(m=>m.name).join(", "))}랑</span>`:""}</div>
     <div class="m">${b.duration?`${Math.floor(b.duration/60)}:${String(b.duration%60).padStart(2,"0")}`:""}</div>
-    <div class="detail"><div><b>우리 팀</b><div>${esc(me?.name||"나")} · <b>${esc(b.brawler)}</b></div>${b.teammates.map(pl).join("")}</div><div><b>상대 팀</b>${b.opponents.map(pl).join("")}</div></div>
+    <div class="detail"><div><b>우리 팀</b><div>${esc(me?.name||"나")} · <b>${esc(bKo(b.brawler))}</b></div>${b.teammates.map(pl).join("")}</div><div><b>상대 팀</b>${b.opponents.map(pl).join("")}</div></div>
   </div>`;
 }
 
@@ -273,8 +334,11 @@ function renderCompare(){
       top: group(all,b=>b.brawler).filter(r=>r.n>=3).sort((a,b)=>b.wr-a.wr)[0]};
   });
   const metric = (label, f) => `<tr><td class="m">${label}</td>${rows.map(r=>`<td class="num">${f(r)}</td>`).join("")}</tr>`;
-  const cmp = `<div class="panel"><h2>한눈에 비교 (전체 기간)</h2><table>
+  const cmp = `<div class="panel" style="grid-column:1/-1;overflow-x:auto"><h2>한눈에 비교 (전체 기간)</h2><table>
     <tr><th></th>${rows.map(r=>`<th class="num">${esc(r.p.name)}</th>`).join("")}</tr>
+    ${metric("경쟁전 점수", r=>{const p=(DATA.profiles||{})[r.p.tag]||{}; return p.rankedElo!=null?`<b>${p.rankedElo}</b> <span class="m">${esc(rankKo(p.rankedRankName))}</span>`:"-";})}
+    ${metric("24시간 점수 변화", r=>{const d=eloDelta(r.p.tag,24); return d==null?"-":`<span class="${d>0?"w":d<0?"l":""}">${d>0?"+":""}${d}</span>`;})}
+    ${metric("시즌 최고 점수", r=>((DATA.profiles||{})[r.p.tag]||{}).highestSeasonRankedElo??"-")}
     ${metric("경기 수", r=>r.all.n)}
     ${metric("승률", r=>`<b>${r.all.wr}%</b>`)}
     ${metric("같이 할 때 승률", r=>r.tog.n?`${r.tog.wr}% <span class="m">(${r.tog.n}판)</span>`:"-")}
@@ -282,7 +346,7 @@ function renderCompare(){
     ${metric("스타플레이어 비율", r=>pct(r.all.star,r.all.n)+"%")}
     ${metric("현재", r=>r.all.streak)}
     ${metric("최고 연승", r=>r.all.best)}
-    ${metric("제일 잘하는 브롤러 (3판↑)", r=>r.top?`${esc(r.top.k)} ${r.top.wr}%`:"-")}
+    ${metric("제일 잘하는 브롤러 (3판↑)", r=>r.top?`${esc(bKo(r.top.k))} ${r.top.wr}%`:"-")}
   </table></div>`;
 
   // 같이 한 판: 누구 시점이든 한 번만 세기 (시간 + 참가한 우리 멤버로 중복 제거)
@@ -296,7 +360,7 @@ function renderCompare(){
     if(seen.has(key)) continue; seen.add(key); duo.push(b);
   }
   const party = group(duo, b=>b.squad.map(m=>nameOf[m.tag]).join(" + "));
-  const combo = group(duo, b=>b.squad.map(m=>`${nameOf[m.tag]} ${m.brawler}`).join(" + "));
+  const combo = group(duo, b=>b.squad.map(m=>`${nameOf[m.tag]} ${bKo(m.brawler)}`).join(" + "));
   const duoS = stats(duo);
   return `<div class="cards">
       <div class="card"><div class="k">같이 한 경쟁전</div><div class="v">${duoS.n}</div></div>
@@ -304,11 +368,11 @@ function renderCompare(){
       <div class="card"><div class="k">같이 할 때 승률</div><div class="v">${duoS.wr}%</div></div>
       <div class="card"><div class="k">같이 현재</div><div class="v">${duoS.streak}</div></div>
     </div>
-    <div class="grid">${cmp}
+    <div class="grid">${eloPanel(ps.map(p=>p.tag))}${cmp}
     ${table("멤버 구성별", party, "같이 한 사람", null, esc)}
     ${table("브롤러 조합별", combo, "조합", null, esc)}
     ${table("같이 할 때 모드별", group(duo,b=>b.mode), "모드", null, modeKo)}
-    ${table("같이 할 때 맵별", group(duo,b=>b.map), "맵", null, esc)}
+    ${table("같이 할 때 맵별", group(duo,b=>b.map), "맵", null, k=>esc(mKo(k)))}
     </div>
     <div class="panel" style="margin-top:14px"><h2>같이 한 최근 경기</h2>${duo.slice(0,SHOWN).map(battleRow).join("") || '<div class="empty">아직 같이 한 경쟁전이 없어</div>'}</div>`;
 }
