@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>경쟁전 전적</title>
+<style>
+  :root{
+    --bg:#0f1117; --panel:#171a23; --panel2:#1e2230; --line:#2a2f40;
+    --text:#e8eaf0; --muted:#8b91a5; --win:#3ecf8e; --lose:#f0566a; --draw:#7aa2f7;
+    --accent:#f5b83d;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 "Pretendard","Malgun Gothic",system-ui,sans-serif}
+  header{display:flex;align-items:center;gap:16px;padding:14px 24px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  h1{font-size:18px;margin:0}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap}
+  .tab{background:var(--panel);border:1px solid var(--line);color:var(--text);padding:6px 14px;border-radius:999px;cursor:pointer}
+  .tab.on{background:var(--accent);color:#1a1300;border-color:var(--accent);font-weight:700}
+  .status{margin-left:auto;color:var(--muted);font-size:12px;display:flex;gap:10px;align-items:center}
+  button.btn{background:var(--panel2);border:1px solid var(--line);color:var(--text);padding:6px 12px;border-radius:8px;cursor:pointer}
+  button.btn:hover{border-color:var(--accent)}
+  main{padding:20px 24px;max-width:1400px;margin:0 auto}
+  .filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;align-items:center}
+  select,label.chk{background:var(--panel);border:1px solid var(--line);color:var(--text);padding:6px 10px;border-radius:8px}
+  label.chk{display:flex;gap:6px;align-items:center;cursor:pointer}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .card .k{color:var(--muted);font-size:12px}
+  .card .v{font-size:22px;font-weight:700;margin-top:2px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:14px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0}
+  .panel h2{font-size:14px;margin:0 0 10px;color:var(--muted);font-weight:600}
+  table{width:100%;border-collapse:collapse}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{color:var(--muted);font-weight:500;font-size:12px}
+  td.num,th.num{text-align:right}
+  tr.click{cursor:pointer} tr.click:hover td{background:var(--panel2)}
+  .bar{position:relative;height:6px;background:#2a2f40;border-radius:3px;width:70px;display:inline-block;vertical-align:middle;margin-left:6px}
+  .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:3px}
+  .w{color:var(--win)} .l{color:var(--lose)} .d{color:var(--draw)} .m{color:var(--muted)}
+  .scroll{max-height:360px;overflow:auto}
+  .heat{display:flex;gap:3px;overflow-x:auto;padding-bottom:4px}
+  .heat .col{display:flex;flex-direction:column;gap:3px}
+  .heat .c{width:13px;height:13px;border-radius:3px;background:#222736}
+  .legend{display:flex;gap:12px;color:var(--muted);font-size:12px;margin-top:8px;flex-wrap:wrap}
+  .battle{display:grid;grid-template-columns:70px 1fr auto;gap:10px;align-items:center;padding:8px 10px;border-left:4px solid var(--line);background:var(--panel2);border-radius:8px;margin-bottom:6px;cursor:pointer}
+  .battle.victory{border-left-color:var(--win)} .battle.defeat{border-left-color:var(--lose)} .battle.draw{border-left-color:var(--draw)}
+  .battle .detail{grid-column:1/-1;display:none;font-size:12px;color:var(--muted)}
+  .battle.open .detail{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .pill{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;background:#2a2f40;color:var(--muted);margin-left:4px}
+  .pill.star{background:#3d3215;color:var(--accent)} .pill.duo{background:#15323d;color:#6fd3f5}
+  .empty{color:var(--muted);padding:30px;text-align:center}
+  .warn{background:#3d1d22;border:1px solid #6b2a35;color:#ffb3bd;padding:10px 14px;border-radius:10px;margin-bottom:14px}
+  .log{font-size:12px;color:var(--muted)} .log div{padding:3px 0;border-bottom:1px dashed var(--line)}
+</style>
+</head>
+<body>
+<header>
+  <h1>⚔️ 경쟁전 전적</h1>
+  <div class="tabs" id="tabs"></div>
+  <div class="status"><span id="status"></span><button class="btn" id="refresh">새로고침</button></div>
+</header>
+<main id="main"><div class="empty">불러오는 중…</div></main>
+
+<script>
+const MODE_KO = {gemGrab:"젬 그랩",brawlBall:"브롤 볼",heist:"하이스트",bounty:"바운티",hotZone:"핫 존",
+  knockout:"녹아웃",siege:"시즈",wipeout:"섬멸전",brawlHockey:"브롤 하키",basketBrawl:"농구 브롤",
+  volleyBrawl:"배구 브롤",duels:"듀얼",soloShowdown:"솔로 쇼다운",duoShowdown:"듀오 쇼다운"};
+const TYPE_KO = {soloRanked:"솔로 경쟁전", teamRanked:"팀 경쟁전"};
+const modeKo = m => MODE_KO[m] || m || "?";
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pct = (a,b) => b ? Math.round(a/b*1000)/10 : 0;
+
+let DATA = null, VIEW = null, SHOWN = 30;
+const F = {period:"all", result:"", type:"", mode:"", map:"", brawler:"", party:"", star:false};
+
+function parseTime(s){ // 20251129T060000.000Z
+  return new Date(`${s.slice(0,4)}-${s.slice(4,6)}-${s.slice(6,8)}T${s.slice(9,11)}:${s.slice(11,13)}:${s.slice(13,15)}Z`);
+}
+function kstDay(d){ return new Date(d.getTime()+9*3600e3).toISOString().slice(0,10); }
+function fmtTime(d){ return d.toLocaleString("ko-KR",{timeZone:"Asia/Seoul",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}); }
+
+async function load(){
+  try{
+    DATA = await (await fetch("data.json?t="+Date.now())).json();
+  }catch(e){ document.getElementById("main").innerHTML = `<div class="empty">data.json을 못 불러왔어. 첫 수집이 아직 안 돌았을 수 있어.</div>`; return; }
+  const tracked = new Set(DATA.tracked.map(t=>t.tag));
+  for(const b of DATA.battles){
+    b.date = parseTime(b.battle_time);
+    b.mates = b.teammates.filter(t=>tracked.has(t.tag));
+    b.together = b.mates.length>0;
+  }
+  if(!VIEW) VIEW = DATA.tracked[0]?.tag || "compare";
+  render();
+}
+
+function stats(list){
+  const s = {n:list.length,w:0,l:0,d:0,star:0,dur:0,durN:0};
+  for(const b of list){
+    if(b.result==="victory") s.w++; else if(b.result==="defeat") s.l++; else s.d++;
+    if(b.star_player) s.star++;
+    if(b.duration){ s.dur+=b.duration; s.durN++; }
+  }
+  s.wr = pct(s.w, s.w+s.l);
+  // 현재 연속 (최근 경기부터)
+  let k=0, kind=null;
+  for(const b of list){ if(b.result==="draw") continue; if(kind===null) kind=b.result; if(b.result!==kind) break; k++; }
+  s.streak = k ? `${k}${kind==="victory"?"연승":"연패"}` : "-";
+  s.streakKind = kind;
+  // 최고 연승
+  let best=0, cur=0; for(const b of [...list].reverse()){ if(b.result==="victory"){cur++;best=Math.max(best,cur);} else if(b.result==="defeat") cur=0; }
+  s.best = best;
+  s.avgDur = s.durN ? Math.round(s.dur/s.durN) : 0;
+  return s;
+}
+
+function group(list, keyFn){
+  const m = new Map();
+  for(const b of list){
+    for(const k of [].concat(keyFn(b))){
+      if(k==null) continue;
+      if(!m.has(k)) m.set(k, []);
+      m.get(k).push(b);
+    }
+  }
+  return [...m.entries()].map(([k,v])=>({k, ...stats(v)})).sort((a,b)=>b.n-a.n || b.wr-a.wr);
+}
+
+function applyFilters(list){
+  const now = Date.now();
+  return list.filter(b=>{
+    if(F.period!=="all" && now - b.date.getTime() > Number(F.period)*86400e3) return false;
+    if(F.result && b.result!==F.result) return false;
+    if(F.type && b.type!==F.type) return false;
+    if(F.mode && b.mode!==F.mode) return false;
+    if(F.map && b.map!==F.map) return false;
+    if(F.brawler && b.brawler!==F.brawler) return false;
+    if(F.party==="together" && !b.together) return false;
+    if(F.party==="solo" && b.together) return false;
+    if(F.star && !b.star_player) return false;
+    return true;
+  });
+}
+
+// ------------------------------------------------------------- render
+function render(){
+  renderTabs(); renderStatus();
+  const main = document.getElementById("main");
+  let warn = "";
+  if(!DATA.key_set) warn = `<div class="warn">GitHub Secret에 BS_API_KEY가 없어. README의 2단계를 확인해줘.</div>`;
+  const lastFail = DATA.fetches.find(f=>!f.ok);
+  const lastOk = DATA.fetches.find(f=>f.ok);
+  if(DATA.key_set && lastFail && (!lastOk || lastFail.id > lastOk.id)) warn = `<div class="warn">마지막 수집 실패: ${esc(lastFail.message)}</div>`;
+  main.innerHTML = warn + (VIEW==="compare" ? renderCompare() : renderPlayer(VIEW));
+  bind();
+}
+
+function renderTabs(){
+  const t = DATA.tracked.map(p=>`<button class="tab ${VIEW===p.tag?"on":""}" data-view="${esc(p.tag)}">${esc(p.name)}</button>`).join("");
+  document.getElementById("tabs").innerHTML = t + (DATA.tracked.length>1 ? `<button class="tab ${VIEW==="compare"?"on":""}" data-view="compare">비교 / 듀오</button>` : "");
+}
+
+function renderStatus(){
+  const t = DATA.updated_at ? new Date(DATA.updated_at) : null;
+  const ago = t ? Math.round((Date.now()-t.getTime())/60000) : null;
+  const s = t ? `마지막 새 기록 ${ago<60?ago+"분":Math.round(ago/60)+"시간"} 전` : "아직 수집 기록 없음";
+  document.getElementById("status").textContent = s + ` · 약 ${DATA.poll_minutes}분마다 자동 수집`;
+}
+
+function sel(key, label, options){
+  return `<select data-f="${key}"><option value="">${label}: 전체</option>${options.map(([v,t])=>`<option value="${esc(v)}" ${F[key]===v?"selected":""}>${esc(t)}</option>`).join("")}</select>`;
+}
+const uniq = (list, f) => [...new Set(list.map(f).filter(Boolean))].sort();
+
+function wrBar(wr){ const c = wr>=55?"var(--win)":wr>=45?"var(--accent)":"var(--lose)"; return `<span class="bar"><i style="width:${wr}%;background:${c}"></i></span>`; }
+function wrCell(s){ return `<td class="num">${s.w}-${s.l}${s.d?`-${s.d}`:""}</td><td class="num"><b>${s.wr}%</b>${wrBar(s.wr)}</td>`; }
+
+function table(title, rows, label, filterKey, fmt=x=>x, extra){
+  if(!rows.length) return `<div class="panel"><h2>${title}</h2><div class="empty">데이터 없음</div></div>`;
+  return `<div class="panel"><h2>${title}</h2><div class="scroll"><table>
+    <tr><th>${label}</th><th class="num">판</th><th class="num">승-패</th><th class="num">승률</th>${extra?`<th class="num">${extra[0]}</th>`:""}</tr>
+    ${rows.map(r=>`<tr class="${filterKey?"click":""}" ${filterKey?`data-set="${filterKey}" data-val="${esc(r.k)}"`:""}>
+      <td>${fmt(r.k)}</td><td class="num">${r.n}</td>${wrCell(r)}${extra?`<td class="num">${extra[1](r)}</td>`:""}</tr>`).join("")}
+  </table></div></div>`;
+}
+
+function renderPlayer(tag){
+  const all = DATA.battles.filter(b=>b.player_tag===tag);
+  if(!all.length) return `<div class="empty">아직 저장된 경쟁전 기록이 없어. 경쟁전 몇 판 하고 나면 여기 쌓여.</div>`;
+  const list = applyFilters(all);
+  const s = stats(list);
+
+  const filters = `<div class="filters">
+    <select data-f="period">${[["all","전체 기간"],["1","오늘(24h)"],["7","최근 7일"],["30","최근 30일"]].map(([v,t])=>`<option value="${v}" ${F.period===v?"selected":""}>${t}</option>`).join("")}</select>
+    ${sel("result","결과",[["victory","승리"],["defeat","패배"],["draw","무승부"]])}
+    ${sel("type","큐",uniq(all,b=>b.type).map(t=>[t,TYPE_KO[t]||t]))}
+    ${sel("mode","모드",uniq(all,b=>b.mode).map(m=>[m,modeKo(m)]))}
+    ${sel("map","맵",uniq(all,b=>b.map).map(m=>[m,m]))}
+    ${sel("brawler","브롤러",uniq(all,b=>b.brawler).map(m=>[m,m]))}
+    ${DATA.tracked.length>1?sel("party","파티",[["together","같이 한 판"],["solo","혼자 한 판"]]):""}
+    <label class="chk"><input type="checkbox" data-f="star" ${F.star?"checked":""}>스타플레이어만</label>
+    <button class="btn" id="reset">필터 초기화</button>
+  </div>`;
+
+  const cards = `<div class="cards">
+    <div class="card"><div class="k">경기 수</div><div class="v">${s.n}</div></div>
+    <div class="card"><div class="k">승 / 패${s.d?" / 무":""}</div><div class="v"><span class="w">${s.w}</span> / <span class="l">${s.l}</span>${s.d?` / <span class="d">${s.d}</span>`:""}</div></div>
+    <div class="card"><div class="k">승률</div><div class="v">${s.wr}%</div></div>
+    <div class="card"><div class="k">현재</div><div class="v ${s.streakKind==="victory"?"w":"l"}">${s.streak}</div></div>
+    <div class="card"><div class="k">최고 연승</div><div class="v">${s.best}</div></div>
+    <div class="card"><div class="k">스타플레이어</div><div class="v">${s.star} <span class="m" style="font-size:13px">(${pct(s.star,s.n)}%)</span></div></div>
+    <div class="card"><div class="k">평균 경기 시간</div><div class="v">${s.avgDur?`${Math.floor(s.avgDur/60)}:${String(s.avgDur%60).padStart(2,"0")}`:"-"}</div></div>
+  </div>`;
+
+  const mateRows = group(list, b=>b.teammates.map(t=>t.tag)).filter(r=>r.n>=2);
+  const mateName = Object.fromEntries(list.flatMap(b=>b.teammates.map(t=>[t.tag,t.name])));
+  const tracked = new Set(DATA.tracked.map(t=>t.tag));
+
+  return filters + cards + `<div class="grid">
+    <div class="panel" style="grid-column:1/-1"><h2>활동 (최근 16주, 칸 색 = 그날 승률 / 진하기 = 판 수)</h2>${heatmap(list)}</div>
+    ${table("브롤러별", group(list,b=>b.brawler), "브롤러", "brawler", esc, ["스타", r=>r.star])}
+    ${table("모드별", group(list,b=>b.mode), "모드", "mode", modeKo)}
+    ${table("맵별", group(list,b=>b.map), "맵", "map", esc)}
+    ${table("팀원별 (2판 이상)", mateRows, "팀원", null, k=>esc(mateName[k]||k)+(tracked.has(k)?' <span class="pill duo">친구</span>':""))}
+    ${table("상대 브롤러별 (내 승률)", group(list,b=>b.opponents.map(o=>o.brawler)), "상대 브롤러", null, esc)}
+    ${table("시간대별 (KST)", group(list,b=>{const h=(b.date.getUTCHours()+9)%24; return `${String(h).padStart(2,"0")}시`;}).sort((a,b)=>a.k.localeCompare(b.k)), "시간", null)}
+  </div>
+  <div class="panel" style="margin-top:14px"><h2>최근 경기 (${list.length}판 중 ${Math.min(SHOWN,list.length)}판)</h2>
+    ${list.slice(0,SHOWN).map(battleRow).join("")}
+    ${list.length>SHOWN?`<button class="btn" id="more">더 보기</button>`:""}
+  </div>
+  ${fetchLog()}`;
+}
+
+function heatmap(list){
+  const byDay = new Map();
+  for(const b of list){ const k=kstDay(b.date); const v=byDay.get(k)||{n:0,w:0,l:0}; v.n++; if(b.result==="victory")v.w++; else if(b.result==="defeat")v.l++; byDay.set(k,v); }
+  const max = Math.max(1,...[...byDay.values()].map(v=>v.n));
+  const today = new Date(Date.now()+9*3600e3); today.setUTCHours(0,0,0,0);
+  const start = new Date(today); start.setUTCDate(start.getUTCDate()-7*16+1 - start.getUTCDay()); // 일요일 시작
+  let cols = "", col = "";
+  for(let d=new Date(start); d<=today; d.setUTCDate(d.getUTCDate()+1)){
+    const k = d.toISOString().slice(0,10), v = byDay.get(k);
+    let bg = "#222736";
+    if(v){ const wr = pct(v.w,v.w+v.l); const a = 0.35+0.65*v.n/max;
+      bg = wr>=55?`rgba(62,207,142,${a})`:wr>=45?`rgba(245,184,61,${a})`:`rgba(240,86,106,${a})`; }
+    col += `<div class="c" style="background:${bg}" title="${k}${v?` · ${v.n}판 ${v.w}승 ${v.l}패 (${pct(v.w,v.w+v.l)}%)`:" · 0판"}"></div>`;
+    if(d.getUTCDay()===6){ cols += `<div class="col">${col}</div>`; col=""; }
+  }
+  if(col) cols += `<div class="col">${col}</div>`;
+  return `<div class="heat">${cols}</div><div class="legend"><span class="w">■ 55%↑</span><span style="color:var(--accent)">■ 45~55%</span><span class="l">■ 45%↓</span><span>마우스 올리면 상세</span></div>`;
+}
+
+function battleRow(b){
+  const res = {victory:["승리","w"],defeat:["패배","l"],draw:["무","d"]}[b.result]||[b.result,"m"];
+  const pl = p => `<div>${esc(p.name)} · <b>${esc(p.brawler)}</b> <span class="m">${p.power?`P${p.power}`:""}</span></div>`;
+  const me = DATA.tracked.find(t=>t.tag===b.player_tag);
+  return `<div class="battle ${esc(b.result)}">
+    <div class="${res[1]}"><b>${res[0]}</b><div class="m" style="font-size:11px">${fmtTime(b.date)}</div></div>
+    <div><b>${esc(b.brawler)}</b> <span class="m">· ${esc(modeKo(b.mode))} · ${esc(b.map||"")}</span>
+      <span class="pill">${esc(TYPE_KO[b.type]||b.type)}</span>${b.star_player?'<span class="pill star">★ 스타</span>':""}${b.together?`<span class="pill duo">${esc(b.mates.map(m=>m.name).join(", "))}랑</span>`:""}</div>
+    <div class="m">${b.duration?`${Math.floor(b.duration/60)}:${String(b.duration%60).padStart(2,"0")}`:""}</div>
+    <div class="detail"><div><b>우리 팀</b><div>${esc(me?.name||"나")} · <b>${esc(b.brawler)}</b></div>${b.teammates.map(pl).join("")}</div><div><b>상대 팀</b>${b.opponents.map(pl).join("")}</div></div>
+  </div>`;
+}
+
+function renderCompare(){
+  const ps = DATA.tracked;
+  const rows = ps.map(p=>{
+    const all = DATA.battles.filter(b=>b.player_tag===p.tag);
+    return {p, all:stats(all), tog:stats(all.filter(b=>b.together)), solo:stats(all.filter(b=>!b.together)),
+      top: group(all,b=>b.brawler).filter(r=>r.n>=3).sort((a,b)=>b.wr-a.wr)[0]};
+  });
+  const metric = (label, f) => `<tr><td class="m">${label}</td>${rows.map(r=>`<td class="num">${f(r)}</td>`).join("")}</tr>`;
+  const cmp = `<div class="panel"><h2>한눈에 비교 (전체 기간)</h2><table>
+    <tr><th></th>${rows.map(r=>`<th class="num">${esc(r.p.name)}</th>`).join("")}</tr>
+    ${metric("경기 수", r=>r.all.n)}
+    ${metric("승률", r=>`<b>${r.all.wr}%</b>`)}
+    ${metric("같이 할 때 승률", r=>r.tog.n?`${r.tog.wr}% <span class="m">(${r.tog.n}판)</span>`:"-")}
+    ${metric("혼자 할 때 승률", r=>r.solo.n?`${r.solo.wr}% <span class="m">(${r.solo.n}판)</span>`:"-")}
+    ${metric("스타플레이어 비율", r=>pct(r.all.star,r.all.n)+"%")}
+    ${metric("현재", r=>r.all.streak)}
+    ${metric("최고 연승", r=>r.all.best)}
+    ${metric("제일 잘하는 브롤러 (3판↑)", r=>r.top?`${esc(r.top.k)} ${r.top.wr}%`:"-")}
+  </table></div>`;
+
+  // 같이 한 판: 누구 시점이든 한 번만 세기 (시간 + 참가한 우리 멤버로 중복 제거)
+  const order = new Map(ps.map((p,i)=>[p.tag,i]));
+  const nameOf = Object.fromEntries(ps.map(p=>[p.tag,p.name]));
+  const seen = new Set(), duo = [];
+  for(const b of DATA.battles){
+    if(!b.together) continue;
+    b.squad = [{tag:b.player_tag, brawler:b.brawler}, ...b.mates].sort((x,y)=>order.get(x.tag)-order.get(y.tag));
+    const key = b.battle_time + b.squad.map(m=>m.tag).join();
+    if(seen.has(key)) continue; seen.add(key); duo.push(b);
+  }
+  const party = group(duo, b=>b.squad.map(m=>nameOf[m.tag]).join(" + "));
+  const combo = group(duo, b=>b.squad.map(m=>`${nameOf[m.tag]} ${m.brawler}`).join(" + "));
+  const duoS = stats(duo);
+  return `<div class="cards">
+      <div class="card"><div class="k">같이 한 경쟁전</div><div class="v">${duoS.n}</div></div>
+      <div class="card"><div class="k">같이 할 때 승/패</div><div class="v"><span class="w">${duoS.w}</span> / <span class="l">${duoS.l}</span></div></div>
+      <div class="card"><div class="k">같이 할 때 승률</div><div class="v">${duoS.wr}%</div></div>
+      <div class="card"><div class="k">같이 현재</div><div class="v">${duoS.streak}</div></div>
+    </div>
+    <div class="grid">${cmp}
+    ${table("멤버 구성별", party, "같이 한 사람", null, esc)}
+    ${table("브롤러 조합별", combo, "조합", null, esc)}
+    ${table("같이 할 때 모드별", group(duo,b=>b.mode), "모드", null, modeKo)}
+    ${table("같이 할 때 맵별", group(duo,b=>b.map), "맵", null, esc)}
+    </div>
+    <div class="panel" style="margin-top:14px"><h2>같이 한 최근 경기</h2>${duo.slice(0,SHOWN).map(battleRow).join("") || '<div class="empty">아직 같이 한 경쟁전이 없어</div>'}</div>`;
+}
+
+function fetchLog(){
+  return `<div class="panel" style="margin-top:14px"><h2>수집 기록</h2><div class="log">${DATA.fetches.map(f=>`<div><span class="${f.ok?"w":"l"}">${f.ok?"OK":"실패"}</span> ${esc(new Date(f.at).toLocaleString("ko-KR",{timeZone:"Asia/Seoul"}))} · ${esc(f.player_tag)} · ${esc(f.message)}</div>`).join("") || "없음"}</div></div>`;
+}
+
+// ------------------------------------------------------------- events
+function bind(){
+  document.querySelectorAll("[data-view]").forEach(el=>el.onclick=()=>{VIEW=el.dataset.view; SHOWN=30; render();});
+  document.querySelectorAll("[data-f]").forEach(el=>el.onchange=()=>{F[el.dataset.f] = el.type==="checkbox"?el.checked:el.value; SHOWN=30; render();});
+  document.querySelectorAll("[data-set]").forEach(el=>el.onclick=()=>{F[el.dataset.set]=el.dataset.val; render(); window.scrollTo({top:0,behavior:"smooth"});});
+  document.querySelectorAll(".battle").forEach(el=>el.onclick=()=>el.classList.toggle("open"));
+  const r = document.getElementById("reset"); if(r) r.onclick=()=>{Object.assign(F,{period:"all",result:"",type:"",mode:"",map:"",brawler:"",party:"",star:false}); render();};
+  const m = document.getElementById("more"); if(m) m.onclick=()=>{SHOWN+=30; render();};
+}
+document.getElementById("refresh").onclick = load;
+
+load();
+setInterval(load, 60000); // 1분마다 화면 갱신
+</script>
+</body>
+</html>
