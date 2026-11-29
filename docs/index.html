@@ -218,7 +218,7 @@ function renderPlayer(tag){
   const d24 = eloDelta(tag, 24);
   const cards = `<div class="cards">
     ${prof.rankedElo!=null?`<div class="card"><div class="k">경쟁전 점수 · ${esc(rankKo(prof.rankedRankName))}</div><div class="v">${prof.rankedElo} ${d24?`<span class="${d24>0?"w":"l"}" style="font-size:13px">${d24>0?"+":""}${d24} (24h)</span>`:""}</div></div>
-    <div class="card"><div class="k">시즌 최고</div><div class="v">${prof.highestSeasonRankedElo??"-"}</div></div>`:""}
+    <div class="card"><div class="k">최고 (역대) · 시즌</div><div class="v">${prof.highestAllTimeRankedElo??"-"} <span class="m" style="font-size:13px">· ${prof.highestSeasonRankedElo??"-"}</span></div></div>`:""}
     <div class="card"><div class="k">경기 수</div><div class="v">${s.n}</div></div>
     <div class="card"><div class="k">승 / 패${s.d?" / 무":""}</div><div class="v"><span class="w">${s.w}</span> / <span class="l">${s.l}</span>${s.d?` / <span class="d">${s.d}</span>`:""}</div></div>
     <div class="card"><div class="k">승률</div><div class="v">${s.wr}%</div></div>
@@ -271,7 +271,7 @@ function eloChart(series, days){
   const step=Math.pow(10,Math.floor(Math.log10((v1-v0)/4))), nice=[1,2,5,10].map(k=>k*step).find(k=>(v1-v0)/k<=6)||step*10;
   let grid="";
   for(let v=Math.ceil(v0/nice)*nice; v<=v1; v+=nice) grid+=`<line x1="${L}" x2="${W-Rr}" y1="${y(v)}" y2="${y(v)}" stroke="#2a2f40"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${Math.round(v)}</text>`;
-  const fmtT=t=>new Date(t).toLocaleString("ko-KR",{timeZone:"Asia/Seoul",month:"numeric",day:"numeric",...((t1-t0)<2*86400e3?{hour:"2-digit"}:{})});
+  const fmtT=t=>new Date(t).toLocaleString("ko-KR",{timeZone:"Asia/Seoul",month:"numeric",day:"numeric",...((t1-t0)<2*86400e3?{hour:"2-digit",...((t1-t0)<6*3600e3?{minute:"2-digit"}:{})}:{})});
   for(let i=0;i<=4;i++){ const t=t0+(t1-t0)*i/4; grid+=`<text x="${x(t)}" y="${H-10}" text-anchor="${i==0?"start":i==4?"end":"middle"}">${fmtT(t)}</text>`; }
   const lines = series.map(s=>{
     let d=""; s.pts.forEach((p,i)=>{ d += i? ` H${x(p.t).toFixed(1)} V${y(p.v).toFixed(1)}` : `M${x(p.t).toFixed(1)} ${y(p.v).toFixed(1)}`; });
@@ -338,6 +338,7 @@ function renderCompare(){
     <tr><th></th>${rows.map(r=>`<th class="num">${esc(r.p.name)}</th>`).join("")}</tr>
     ${metric("경쟁전 점수", r=>{const p=(DATA.profiles||{})[r.p.tag]||{}; return p.rankedElo!=null?`<b>${p.rankedElo}</b> <span class="m">${esc(rankKo(p.rankedRankName))}</span>`:"-";})}
     ${metric("24시간 점수 변화", r=>{const d=eloDelta(r.p.tag,24); return d==null?"-":`<span class="${d>0?"w":d<0?"l":""}">${d>0?"+":""}${d}</span>`;})}
+    ${metric("역대 최고 점수", r=>((DATA.profiles||{})[r.p.tag]||{}).highestAllTimeRankedElo??"-")}
     ${metric("시즌 최고 점수", r=>((DATA.profiles||{})[r.p.tag]||{}).highestSeasonRankedElo??"-")}
     ${metric("경기 수", r=>r.all.n)}
     ${metric("승률", r=>`<b>${r.all.wr}%</b>`)}
