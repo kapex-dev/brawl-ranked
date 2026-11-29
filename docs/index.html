@@ -87,10 +87,20 @@ function parseTime(s){ // 20251129T060000.000Z
 function kstDay(d){ return new Date(d.getTime()+9*3600e3).toISOString().slice(0,10); }
 function fmtTime(d){ return d.toLocaleString("ko-KR",{timeZone:"Asia/Seoul",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}); }
 
+// GitHub Pages는 파일을 최대 10분 캐시함 → GitHub API에서 최신 data.json을 직접 받고, 막히면 Pages 사본으로
+const REPO = "kapex-dev/brawl-ranked";
+async function fetchData(){
+  try{
+    const r = await fetch(`https://api.github.com/repos/${REPO}/contents/docs/data.json?ref=main&t=${Date.now()}`,
+                          {headers:{Accept:"application/vnd.github.raw+json"}, cache:"no-store"});
+    if(r.ok) return await r.json();
+  }catch(e){}
+  return await (await fetch("data.json?t="+Date.now(), {cache:"no-store"})).json();
+}
 async function load(){
   try{
     if(!Object.keys(KO.maps).length){ try{ KO = await (await fetch("names_ko.json")).json(); }catch(e){} }
-    DATA = await (await fetch("data.json?t="+Date.now())).json();
+    DATA = await fetchData();
   }catch(e){ document.getElementById("main").innerHTML = `<div class="empty">data.json을 못 불러왔어. 첫 수집이 아직 안 돌았을 수 있어.</div>`; return; }
   const tracked = new Set(DATA.tracked.map(t=>t.tag));
   for(const b of DATA.battles){
@@ -391,10 +401,16 @@ function bind(){
   const r = document.getElementById("reset"); if(r) r.onclick=()=>{Object.assign(F,{period:"all",result:"",type:"",mode:"",map:"",brawler:"",party:"",star:false}); render();};
   const m = document.getElementById("more"); if(m) m.onclick=()=>{SHOWN+=30; render();};
 }
-document.getElementById("refresh").onclick = load;
+document.getElementById("refresh").onclick = async ()=>{
+  const btn = document.getElementById("refresh"); btn.disabled = true; btn.textContent = "불러오는 중…";
+  const before = DATA?.updated_at;
+  await load();
+  btn.textContent = DATA?.updated_at !== before ? "새 기록 반영됨!" : "이미 최신이야";
+  setTimeout(()=>{ btn.textContent = "새로고침"; btn.disabled = false; }, 2000);
+};
 
 load();
-setInterval(load, 60000); // 1분마다 화면 갱신
+setInterval(load, 120000); // 2분마다 화면 갱신 (GitHub API 무료 한도: IP당 시간 60회)
 </script>
 </body>
 </html>
