@@ -119,8 +119,10 @@ async function load(){
     b.date = parseTime(b.battle_time);
     b.mates = b.teammates.filter(t=>tracked.has(t.tag));
     b.together = b.mates.length>0;
+    b.teamKey = b.battle_time + "|" + [b.player_tag, ...b.mates.map(m=>m.tag)].sort().join(",");
   }
   if(!VIEW) VIEW = DATA.tracked[0]?.tag || "compare";
+  if(document.activeElement?.id==="mapq" || document.getElementById("modal")?.classList.contains("show")) { renderStatus(); return; } // 입력 중이거나 창 열려 있으면 화면 유지
   render();
 }
 
@@ -181,13 +183,13 @@ function render(){
   const lastFail = DATA.fetches.find(f=>!f.ok);
   const lastOk = DATA.fetches.find(f=>f.ok);
   if(DATA.key_set && lastFail && (!lastOk || lastFail.id > lastOk.id)) warn = `<div class="warn">마지막 수집 실패: ${esc(lastFail.message)}</div>`;
-  main.innerHTML = warn + (VIEW==="compare" ? renderCompare() : renderPlayer(VIEW));
+  main.innerHTML = warn + (VIEW==="compare" ? renderCompare() : VIEW==="map" ? renderMapView() : renderPlayer(VIEW));
   bind();
 }
 
 function renderTabs(){
   const t = DATA.tracked.map(p=>`<button class="tab ${VIEW===p.tag?"on":""}" data-view="${esc(p.tag)}">${esc(p.name)}</button>`).join("");
-  document.getElementById("tabs").innerHTML = t + (DATA.tracked.length>1 ? `<button class="tab ${VIEW==="compare"?"on":""}" data-view="compare">비교 / 듀오</button>` : "");
+  document.getElementById("tabs").innerHTML = t + (DATA.tracked.length>1 ? `<button class="tab ${VIEW==="compare"?"on":""}" data-view="compare">비교 / 듀오</button>` : "") + `<button class="tab ${VIEW==="map"?"on":""}" data-view="map">🗺️ 맵 검색</button>`;
 }
 
 function renderStatus(){
@@ -342,6 +344,59 @@ function closeDetail(){ document.getElementById("modal").classList.remove("show"
 document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeDetail(); });
 document.addEventListener("click", e=>{ if(e.target.id==="modal") closeDetail(); });
 
+// ---------------------------------------------------------------- 맵 검색
+let MAPSEL = null;
+function uniqueBattles(list){ const seen=new Set(); return list.filter(b=>!seen.has(b.teamKey) && seen.add(b.teamKey)); }
+function oppBadge(r){ return (r.w+r.l)===0 ? "" : r.wr<20 ? "bad" : r.wr>=80 ? "good" : ""; }
+function renderMapView(){
+  const played = [...new Set(DATA.battles.map(b=>b.map).filter(Boolean))];
+  const counts = Object.fromEntries(played.map(m=>[m, uniqueBattles(DATA.battles.filter(b=>b.map===m)).length]));
+  played.sort((a,b)=>counts[b]-counts[a]);
+  const allMaps = [...new Set([...played, ...Object.keys(KO.maps||{})])];
+  const search = `<div class="panel" style="margin-bottom:14px"><h2>맵 이름으로 검색 (한글/영어)</h2>
+    <input id="mapq" list="maplist" placeholder="예: 불의 고리, 흔들 광산" value="${MAPSEL?esc(mKo(MAPSEL)):""}" autocomplete="off"
+      style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-size:15px">
+    <datalist id="maplist">${allMaps.map(m=>`<option value="${esc(mKo(m))}">${esc(m)}</option>`).join("")}</datalist>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">${played.map(m=>`<button class="tab ${m===MAPSEL?"on":""}" data-map="${esc(m)}">${esc(mKo(m))} <span class="m">${counts[m]}</span></button>`).join("")}</div></div>`;
+  if(!MAPSEL) return search + `<div class="empty">맵을 검색하거나 위에서 골라줘. 숫자는 우리가 그 맵에서 한 판수야.</div>`;
+
+  const games = DATA.battles.filter(b=>b.map===MAPSEL);
+  const team = uniqueBattles(games), ts = stats(team);
+  // 상대 브롤러: ㅈ밥 → 니애미 → 나머지 승률순
+  const opp = group(team, b=>b.opponents.map(o=>o.brawler));
+  const rank = r => ({good:0, bad:1}[oppBadge(r)] ?? 2);
+  opp.sort((a,b)=> rank(a)-rank(b) || b.wr-a.wr || b.n-a.n);
+  CUR_LIST = team;
+  const oppRows = opp.map(r=>{ const t=oppBadge(r);
+    return `<tr class="click ${t==="bad"?"danger":t==="good"?"easy":""}" data-detail="opp" data-val="${esc(r.k)}"><td>${esc(bKo(r.k))}${t==="bad"?' <span class="pill bad">니애미 🖕</span>':t==="good"?' <span class="pill good">ㅈ밥 👎</span>':""}</td><td class="num">${r.n}</td>${wrCell(r)}</tr>`; }).join("");
+  // 우리 픽: (사람, 브롤러) 별 승률순
+  const nameOf = Object.fromEntries(DATA.tracked.map(p=>[p.tag,p.name]));
+  const picks = group(games, b=>b.player_tag+"|"+b.brawler).sort((a,b)=> b.wr-a.wr || b.n-a.n);
+  const pickRows = picks.map(r=>{ const [tag,br]=r.k.split("|");
+    return `<tr><td>${esc(nameOf[tag]||tag)}</td><td><b>${esc(bKo(br))}</b></td><td class="num">${r.n}</td>${wrCell(r)}<td class="num">${r.star||""}</td></tr>`; }).join("");
+  const perPlayer = DATA.tracked.map(p=>{ const st=stats(games.filter(b=>b.player_tag===p.tag)); return st.n?`${esc(p.name)} <b>${st.wr}%</b> <span class="m">(${st.w}-${st.l})</span>`:""; }).filter(Boolean).join(" · ");
+
+  return search + `<div class="grid">
+    <div class="panel"><h2>${esc(mKo(MAPSEL))} <span class="m">· ${esc(modeKo(games[0]?.mode))}</span></h2>${mapImg(MAPSEL, games)}</div>
+    <div class="panel"><h2>우리 성적</h2>
+      <div class="cards" style="grid-template-columns:repeat(3,1fr)">
+        <div class="card"><div class="k">판수</div><div class="v">${ts.n}</div></div>
+        <div class="card"><div class="k">승 / 패</div><div class="v"><span class="w">${ts.w}</span> / <span class="l">${ts.l}</span></div></div>
+        <div class="card"><div class="k">승률</div><div class="v">${ts.wr}%</div></div></div>
+      <div class="m" style="margin-bottom:12px">${perPlayer}</div>
+      <h2>우리 픽 승률순</h2><div class="scroll"><table><tr><th>누가</th><th>브롤러</th><th class="num">판</th><th class="num">승-패</th><th class="num">승률</th><th class="num">스타</th></tr>${pickRows}</table></div></div>
+    <div class="panel" style="grid-column:1/-1"><h2>상대 브롤러별 (ㅈ밥 👎 → 니애미 🖕 → 승률순 · 클릭하면 경기 보기)</h2>
+      <div class="scroll" style="max-height:none"><table><tr><th>상대 브롤러</th><th class="num">판</th><th class="num">승-패</th><th class="num">승률</th></tr>${oppRows}</table></div></div>
+  </div>`;
+}
+function pickMap(q){
+  q = (q||"").trim().toLowerCase(); if(!q) return;
+  const names = [...new Set([...DATA.battles.map(b=>b.map).filter(Boolean), ...Object.keys(KO.maps||{})])];
+  const hit = names.find(m=>mKo(m).toLowerCase()===q || m.toLowerCase()===q)
+           || names.find(m=>mKo(m).toLowerCase().includes(q) || m.toLowerCase().includes(q));
+  if(hit){ MAPSEL = hit; render(); }
+}
+
 function heatmap(list){
   const byDay = new Map();
   for(const b of list){ const k=kstDay(b.date); const v=byDay.get(k)||{n:0,w:0,l:0}; v.n++; if(b.result==="victory")v.w++; else if(b.result==="defeat")v.l++; byDay.set(k,v); }
@@ -444,6 +499,9 @@ function fetchLog(){
 function bind(){
   document.querySelectorAll("[data-view]").forEach(el=>el.onclick=()=>{VIEW=el.dataset.view; SHOWN=30; render();});
   document.querySelectorAll("[data-f]").forEach(el=>el.onchange=()=>{F[el.dataset.f] = el.type==="checkbox"?el.checked:el.value; SHOWN=30; render();});
+  document.querySelectorAll("[data-map]").forEach(el=>el.onclick=()=>{ MAPSEL=el.dataset.map; render(); });
+  const mq = document.getElementById("mapq");
+  if(mq){ mq.onchange = ()=>pickMap(mq.value); mq.onkeydown = e=>{ if(e.key==="Enter") pickMap(mq.value); }; }
   document.querySelectorAll("[data-detail]").forEach(el=>el.onclick=()=>openDetail(el.dataset.detail, el.dataset.val));
   document.querySelectorAll(".battle").forEach(el=>el.onclick=()=>el.classList.toggle("open"));
   const r = document.getElementById("reset"); if(r) r.onclick=()=>{Object.assign(F,{period:"all",result:"",type:"",mode:"",map:"",brawler:"",party:"",star:false}); render();};
