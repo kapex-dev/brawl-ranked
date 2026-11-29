@@ -1,6 +1,6 @@
 {
   "players": ["#2GVCURJVU0", "#2PV2RV29CC", "#JGPCGC"],
   "use_proxy": true,
-  "poll_minutes": 10,
+  "poll_minutes": 5,
   "ranked_types": ["soloRanked", "teamRanked"]
 }

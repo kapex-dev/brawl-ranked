@@ -32,7 +32,7 @@ def now_iso():
 
 def slim(p):
     b = p.get("brawler") or {}
-    return {"tag": p.get("tag"), "name": p.get("name"), "brawler": b.get("name"),
+    return {"tag": p.get("tag"), "name": p.get("name"), "brawler": b.get("name"), "brawler_id": b.get("id"),
             "power": b.get("power"), "trophies": b.get("trophies")}
 
 
@@ -60,6 +60,8 @@ def parse_battle(item, tag, ranked_types):
         "result": b.get("result"),
         "duration": b.get("duration"),
         "brawler": br.get("name"),
+        "brawler_id": br.get("id"),
+        "map_id": ev.get("id"),
         "brawler_power": br.get("power"),
         "brawler_trophies": br.get("trophies"),
         "star_player": 1 if (b.get("starPlayer") or {}).get("tag") == tag else 0,
@@ -93,9 +95,22 @@ def main():
     data.setdefault("names", {})
     data.setdefault("profiles", {})
 
+    data.setdefault("elo", {})          # tag -> [{at, elo, rank, rank_name}] (변할 때만 추가)
+    data.setdefault("brawler_ids", {})  # 영어 이름 -> 브롤러 id (한국어 이름 매칭용)
+
     seen = {(b["player_tag"], b["battle_time"]) for b in data["battles"]}
     prev_ok = {f["player_tag"]: f["ok"] for f in reversed(data["fetches"])}
-    log, new_total, status_changed = [], 0, False
+    log, new_total, status_changed, elo_changed = [], 0, False, False
+
+    if key:
+        try:
+            items = api_get(base, "/brawlers", key).get("items", [])
+            ids = {b["name"]: b["id"] for b in items if b.get("name")}
+            if ids and ids != data["brawler_ids"]:
+                data["brawler_ids"] = ids
+                status_changed = True
+        except Exception as e:
+            print("브롤러 목록 가져오기 실패:", e)
 
     for tag in players:
         q = urllib.parse.quote(tag, safe="")
@@ -110,7 +125,15 @@ def main():
             data["battles"].extend(new)
             new_total += len(new)
             data["names"][tag] = profile.get("name") or tag
-            data["profiles"][tag] = profile  # 경쟁전 점수 필드가 있는지 나중에 확인용
+            profile.pop("brawlers", None)  # 용량 절약
+            data["profiles"][tag] = profile
+            elo = profile.get("rankedElo")
+            if elo is not None:
+                hist = data["elo"].setdefault(tag, [])
+                if not hist or hist[-1]["elo"] != elo:
+                    hist.append({"at": now_iso(), "elo": elo, "rank": profile.get("rankedRank"),
+                                 "rank_name": profile.get("rankedRankName")})
+                    elo_changed = True
             msg = f"최근 {len(items)}판 중 경쟁전 {len(rows)}판, 새로 저장 {len(new)}판 (로그 타입: {', '.join(types)})"
             ok = 1
         except urllib.error.HTTPError as e:
@@ -125,7 +148,7 @@ def main():
             status_changed = True
         log.append({"at": now_iso(), "player_tag": tag, "ok": ok, "message": msg})
 
-    if new_total == 0 and not status_changed and os.path.exists(DATA_PATH):
+    if new_total == 0 and not status_changed and not elo_changed and os.path.exists(DATA_PATH):
         print("변경 없음 — 저장 안 함")
         return
 

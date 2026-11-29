@@ -1,9 +1,9 @@
 # 경쟁전 전적 (무료 링크 버전)
 
-GitHub Actions가 10분마다 기록을 모으고, GitHub Pages가 대시보드를 띄워줌. 전부 무료고 노트북을 켜둘 필요가 없음.
+GitHub Actions가 5분마다 기록을 모으고, GitHub Pages가 대시보드를 띄워줌. 전부 무료고 노트북을 켜둘 필요가 없음.
 
 ```
-GitHub Actions (10분마다) → RoyaleAPI 프록시 → 브롤 API
+GitHub Actions (5분마다) → RoyaleAPI 프록시 → 브롤 API
         ↓ docs/data.json에 누적 커밋
 GitHub Pages → https://<아이디>.github.io/<저장소이름>/
 ```
@@ -22,7 +22,7 @@ GitHub Pages → https://<아이디>.github.io/<저장소이름>/
 6. 1~2분 뒤 `https://<아이디>.github.io/brawl-ranked/` 접속 → 이 링크를 친구들한테 공유
 
 ## 알아둘 것
-- 10분 주기는 GitHub 사정에 따라 10~30분씩 밀릴 수 있음. 25판 안에서만 챙기면 되니까 보통 문제 없음.
+- 10분 주기는 GitHub 사정에 따라 5~30분씩 밀릴 수 있음. 25판 안에서만 챙기면 되니까 보통 문제 없음.
 - 새 기록이 있을 때만 커밋함.
 - 공개 저장소의 예약 실행은 저장소에 60일 동안 활동이 없으면 꺼질 수 있음. 꺼지면 Actions 탭에서 다시 켜면 됨.
 - 사람 추가/삭제: `config.json`의 `players` 수정
