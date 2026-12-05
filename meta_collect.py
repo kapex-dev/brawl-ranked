@@ -49,13 +49,13 @@ DEFAULTS = {
     "max_rank": 21,            # 마스터 3
     "pool_min_rank": 14,       # 풀에 남길 최소 랭크 (조금 넓게 잡아 크롤링이 끊기지 않게)
     "pool_max_rank": 22,
-    "players_per_run": 400,
-    "workers": 8,
+    "players_per_run": 1500,
+    "workers": 12,
     "window_days": 14,         # 집계에 쓸 최근 일수
     "keep_days": 21,           # 원본 경기 파일 보관 일수
-    "pool_cap": 20000,
+    "pool_cap": 60000,
     "min_pair_games": 3,       # 조합/매치업은 이 판수 이상만 meta.json에 기록
-    "ranking_seeds": ["global", "KR"],
+    "ranking_seeds": ["global", "KR", "JP", "TW", "HK"],
     "run_budget_seconds": 900, # 실행 하나에 쓸 최대 시간
 }
 
@@ -244,13 +244,15 @@ def seed_pool(state, cfg, api):
 
     # 랭킹 상위 (트로피 랭킹이지만 고랭크 유저가 많다) — 하루 한 번만
     last = state.get("ranking_seeded_at")
-    if not last or now_utc() - dt.datetime.fromisoformat(last) > dt.timedelta(hours=24):
+    seeds_changed = state.get("ranking_seeds_used") != cfg["ranking_seeds"]
+    if seeds_changed or not last or now_utc() - dt.datetime.fromisoformat(last) > dt.timedelta(hours=24):
         for country in cfg["ranking_seeds"]:
             data = api.ranking(country)
             for item in (data or {}).get("items", []):
                 if item.get("tag"):
                     add(item["tag"])
         state["ranking_seeded_at"] = now_utc().isoformat()
+        state["ranking_seeds_used"] = list(cfg["ranking_seeds"])
 
 
 def pick_players(state, cfg):
