@@ -312,7 +312,7 @@ function renderDraft(){
   const taken = new Set([...ally, ...enemy, ...S.bans.filter(Boolean)]);
   const q = S.q.trim().toLowerCase();
   const all = Object.keys(M.games).sort((a,b) => bName(a).localeCompare(bName(b), "ko"));
-  const shown = all.filter(x => !q || bName(x).includes(q) || x.toLowerCase().includes(q));
+  const shown = all;
   const perLabel = per => {
     if (!per) return "";
     const a = per.all;
@@ -341,7 +341,7 @@ function renderDraft(){
 
   <div class="card">
     <input type="search" id="bq" placeholder="브롤러 검색 (한글/영어)" value="${esc(S.q)}">
-    <div class="grid">${shown.map(x => `<div class="bcell ${taken.has(x)?"taken":""}" data-b="${x}">
+    <div class="grid">${shown.map(x => `<div class="bcell ${taken.has(x)?"taken":""}" data-b="${x}"${q && !(bName(x).includes(q) || x.toLowerCase().includes(q)) ? ' style="display:none"' : ""}>
       <img src="${bImg(x)}" alt="" loading="lazy"><span>${esc(bName(x))}</span></div>`).join("")}</div>
   </div>
   <div class="hint">전설 1~마스터 3 경기 ${M.matches.toLocaleString()}판으로 학습. 검증 정확도 ${(M.validation.model.accuracy*100).toFixed(1)}%
@@ -484,7 +484,10 @@ function bind(){
   document.querySelectorAll("[data-ban]").forEach(el => el.onclick = () => {
     const i = S.bans.indexOf(null); if (i < 0) return; S.bans[i] = el.dataset.ban; nextEmpty(); render(); });
   const bq = $("bq");
-  if (bq) bq.oninput = e => { S.q = e.target.value; const pos = e.target.selectionStart; render(); const n=$("bq"); n.focus(); n.setSelectionRange(pos,pos); };
+  // 다시 그리지 않고 목록만 숨김 처리 → 한글 조합(ㄱ+ㅏ→가)이 끊기지 않음
+  if (bq) bq.oninput = e => { S.q = e.target.value; const q = S.q.trim().toLowerCase();
+    document.querySelectorAll(".bcell[data-b]").forEach(el => { const x = el.dataset.b;
+      el.style.display = (!q || bName(x).includes(q) || x.toLowerCase().includes(q)) ? "" : "none"; }); };
   const rs = $("reset");
   if (rs) rs.onclick = () => { resetDraft(); render(); };
   document.querySelectorAll("[data-cand]").forEach(el => el.onclick = () => place(el.dataset.cand));
