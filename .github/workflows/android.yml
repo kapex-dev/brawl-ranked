@@ -1,0 +1,45 @@
+name: android
+
+# 오버레이 앱(APK) 빌드. 소스는 android-src.tar.gz 하나로 올려 두고 여기서 푼다.
+# 결과 APK는 릴리스 "overlay-latest"에 올라간다 (폰에서 바로 다운로드):
+# https://github.com/kapex-dev/brawl-ranked/releases/download/overlay-latest/brawl-draft-overlay.apk
+on:
+  push:
+    branches: [main]
+    paths: ["android-src.tar.gz", ".github/workflows/android.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unpack source
+        run: mkdir android && tar xzf android-src.tar.gz -C android
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Build APK
+        run: gradle -p android assembleDebug --stacktrace
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk brawl-draft-overlay.apk
+          gh release delete overlay-latest -y --cleanup-tag || true
+          gh release create overlay-latest brawl-draft-overlay.apk \
+            --title "밴픽 추천 오버레이 (빌드 #${{ github.run_number }})" \
+            --notes "폰에서 brawl-draft-overlay.apk 를 받아 설치. 출처를 알 수 없는 앱 설치 허용이 필요할 수 있음."
