@@ -120,6 +120,7 @@
   .cands{display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap;font-size:12px}
   .cands .cand{display:flex;flex-direction:column;align-items:center;cursor:pointer;border:1px solid var(--line);border-radius:8px;padding:3px;font-size:10px}
   .cands .cand img{width:40px;height:40px;border-radius:6px}
+  .cands .cand.cur{border-color:var(--accent);color:var(--accent)}
 </style>
 </head>
 <body>
@@ -351,8 +352,9 @@ function renderDraft(){
     return a[0] ? `<div class="small muted">내 전적 ${a[0]}판 ${Math.round(a[1]/a[0]*100)}%</div>` : `<div class="small muted">내 전적 없음</div>`;
   };
   const am = S.meta[S.active.group][S.active.i];
-  const cbar = (am && am.cands && am.cands.length && !S.manual[S.active.group][S.active.i]) ?
-    `<div class="cands"><span>이 칸 맞아?</span>${am.cands.slice(0,4).map(n => `<div class="cand" data-cand="${n}"><img src="${bImg(n)}" alt=""><span>${esc(bName(n))}</span></div>`).join("")}<span class="muted small">아니면 아래 목록에서 골라 줘 (다음부턴 기억해)</span></div>` : "";
+  // 확실하지 않을 때만 묻는다 (배운 그림이나 확실한 인식은 안 물어봄)
+  const cbar = (am && am.sure === false && am.cands && am.cands.length && !S.manual[S.active.group][S.active.i]) ?
+    `<div class="cands"><span>이 칸 맞아?</span>${am.cands.slice(0,4).map((n, k) => `<div class="cand ${k===0?"cur":""}" data-cand="${n}"><img src="${bImg(n)}" alt=""><span>${k===0 ? "✓ 맞아" : esc(bName(n))}</span></div>`).join("")}<span class="muted small">맞으면 ✓, 아니면 다른 걸 골라 줘. 한 번 고르면 다음부턴 안 물어봐</span></div>` : "";
   return `<div class="dlayout"><div>
   <div class="card">
     ${autoBar()}
