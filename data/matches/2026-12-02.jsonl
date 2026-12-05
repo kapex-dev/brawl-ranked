@@ -196,3 +196,77 @@
 {"t":"20261202T062358.000Z","mode":"knockout","map":"New Horizons","map_id":15000703,"a":["SPIKE","CHESTER","RICO"],"b":["EDGAR","STU","BROCK"],"ra":[15,14,15],"rb":[15,15,15],"w":1}
 {"t":"20261202T061920.000Z","mode":"heist","map":"Hot Potato","map_id":15000053,"a":["JESSIE","STARR NOVA","BIBI"],"b":["NORI","EMZ","LUMI"],"ra":[14,14,14],"rb":[14,13,14],"w":1}
 {"t":"20261202T061721.000Z","mode":"heist","map":"Hot Potato","map_id":15000053,"a":["JESSIE","STARR NOVA","BIBI"],"b":["NORI","EMZ","LUMI"],"ra":[14,14,14],"rb":[14,13,14],"w":1}
+{"t":"20261202T172212.000Z","mode":"bounty","map":"Dry Season","map_id":15000083,"a":["MANDY","8-BIT","BROCK"],"b":["EDGAR","COLT","SPIKE"],"ra":[16,16,16],"rb":[16,16,16],"w":0}
+{"t":"20261202T172014.000Z","mode":"bounty","map":"Dry Season","map_id":15000083,"a":["MANDY","8-BIT","BROCK"],"b":["EDGAR","COLT","SPIKE"],"ra":[16,16,16],"rb":[16,16,16],"w":0}
+{"t":"20261202T171705.000Z","mode":"gemGrab","map":"Gem Fort","map_id":15000010,"a":["BO","MR. P","BIBI"],"b":["MORTIS","MAX","GUS"],"ra":[16,15,16],"rb":[16,16,16],"w":1}
+{"t":"20261202T171447.000Z","mode":"gemGrab","map":"Gem Fort","map_id":15000010,"a":["BO","MR. P","BIBI"],"b":["MORTIS","MAX","GUS"],"ra":[16,15,16],"rb":[16,16,16],"w":1}
+{"t":"20261202T171025.000Z","mode":"knockout","map":"New Horizons","map_id":15000703,"a":["MANDY","COLT","BULL"],"b":["MINA","GRAY","PEARL"],"ra":[16,16,16],"rb":[16,16,16],"w":0}
+{"t":"20261202T170912.000Z","mode":"knockout","map":"New Horizons","map_id":15000703,"a":["MANDY","COLT","BULL"],"b":["MINA","GRAY","PEARL"],"ra":[16,16,16],"rb":[16,16,16],"w":0}
+{"t":"20261202T170438.000Z","mode":"brawlBall","map":"Triple Dribble","map_id":15000025,"a":["DYNAMIKE","CARL","BIBI"],"b":["SPIKE","EDGAR","GRIFF"],"ra":[16,16,15],"rb":[16,16,15],"w":0}
+{"t":"20261202T170229.000Z","mode":"brawlBall","map":"Triple Dribble","map_id":15000025,"a":["DYNAMIKE","CARL","BIBI"],"b":["SPIKE","EDGAR","GRIFF"],"ra":[16,16,15],"rb":[16,16,15],"w":0}
+{"t":"20261202T170040.000Z","mode":"brawlBall","map":"Triple Dribble","map_id":15000025,"a":["DYNAMIKE","CARL","BIBI"],"b":["SPIKE","EDGAR","GRIFF"],"ra":[16,16,15],"rb":[16,16,15],"w":1}
+{"t":"20261202T123931.000Z","mode":"gemGrab","map":"Double Swoosh","map_id":15000115,"a":["BO","RICO","VINCE"],"b":["JANET","OTIS","AMBER"],"ra":[17,17,17],"rb":[17,17,17],"w":1}
+{"t":"20261202T123716.000Z","mode":"gemGrab","map":"Double Swoosh","map_id":15000115,"a":["BO","RICO","VINCE"],"b":["JANET","OTIS","AMBER"],"ra":[17,17,17],"rb":[17,17,17],"w":0}
+{"t":"20261202T123539.000Z","mode":"gemGrab","map":"Double Swoosh","map_id":15000115,"a":["BO","RICO","VINCE"],"b":["JANET","OTIS","AMBER"],"ra":[17,17,17],"rb":[17,17,17],"w":1}
+{"t":"20261202T232350.000Z","mode":"knockout","map":"Belle's Rock","map_id":15000368,"a":["MANDY","SPROUT","VINCE"],"b":["RICO","GUS","MICO"],"ra":[15,15,15],"rb":[15,15,15],"w":1}
+{"t":"20261202T232148.000Z","mode":"knockout","map":"Belle's Rock","map_id":15000368,"a":["MANDY","SPROUT","VINCE"],"b":["RICO","GUS","MICO"],"ra":[15,15,15],"rb":[15,15,15],"w":1}
+{"t":"20261202T153721.000Z","mode":"gemGrab","map":"Gem Fort","map_id":15000010,"a":["8-BIT","SURGE","SPIKE"],"b":["CHUCK","GRIFF","BO"],"ra":[15,15,15],"rb":[14,15,15],"w":0}
+{"t":"20261202T153519.000Z","mode":"gemGrab","map":"Gem Fort","map_id":15000010,"a":["8-BIT","SURGE","SPIKE"],"b":["CHUCK","GRIFF","BO"],"ra":[15,15,15],"rb":[14,15,15],"w":0}
+{"t":"20261202T153310.000Z","mode":"gemGrab","map":"Gem Fort","map_id":15000010,"a":["8-BIT","SURGE","SPIKE"],"b":["CHUCK","GRIFF","BO"],"ra":[15,15,15],"rb":[14,15,15],"w":1}
+{"t":"20261202T163025.000Z","mode":"hotZone","map":"Open Business","map_id":15000292,"a":["EMZ","GRIFF","STU"],"b":["SURGE","CHESTER","LUMI"],"ra":[17,18,18],"rb":[17,17,18],"w":1}
+{"t":"20261202T162837.000Z","mode":"hotZone","map":"Open Business","map_id":15000292,"a":["EMZ","GRIFF","STU"],"b":["SURGE","CHESTER","LUMI"],"ra":[17,18,18],"rb":[17,17,18],"w":1}
+{"t":"20261202T162345.000Z","mode":"knockout","map":"New Horizons","map_id":15000703,"a":["MEEPLE","8-BIT","BROCK"],"b":["SPIKE","COLT","PIPER"],"ra":[17,17,17],"rb":[17,17,17],"w":0}
+{"t":"20261202T162100.000Z","mode":"knockout","map":"New Horizons","map_id":15000703,"a":["MEEPLE","8-BIT","BROCK"],"b":["SPIKE","COLT","PIPER"],"ra":[17,17,17],"rb":[17,17,17],"w":0}
+{"t":"20261202T193115.000Z","mode":"heist","map":"Bridge Too Far","map_id":15000072,"a":["BROCK","BELLE","COLETTE"],"b":["8-BIT","PIPER","EDGAR"],"ra":[16,16,16],"rb":[14,16,15],"w":0}
+{"t":"20261202T193006.000Z","mode":"heist","map":"Bridge Too Far","map_id":15000072,"a":["BROCK","BELLE","COLETTE"],"b":["8-BIT","PIPER","EDGAR"],"ra":[16,16,16],"rb":[14,16,15],"w":0}
+{"t":"20261202T192443.000Z","mode":"hotZone","map":"Dueling Beetles","map_id":15000306,"a":["CHESTER","MELODIE","EL PRIMO"],"b":["BO","PENNY","SHELLY"],"ra":[16,16,16],"rb":[16,16,16],"w":0}
+{"t":"20261202T192238.000Z","mode":"hotZone","map":"Dueling Beetles","map_id":15000306,"a":["CHESTER","MELODIE","EL PRIMO"],"b":["BO","PENNY","SHELLY"],"ra":[16,16,16],"rb":[16,16,16],"w":0}
+{"t":"20261202T191657.000Z","mode":"brawlBall","map":"Pinball Dreams","map_id":15000118,"a":["SURGE","OTIS","STARR NOVA"],"b":["EMZ","MORTIS","COLT"],"ra":[16,16,16],"rb":[16,16,16],"w":1}
+{"t":"20261202T191410.000Z","mode":"brawlBall","map":"Pinball Dreams","map_id":15000118,"a":["SURGE","OTIS","STARR NOVA"],"b":["EMZ","MORTIS","COLT"],"ra":[16,16,16],"rb":[16,16,16],"w":1}
+{"t":"20261202T190633.000Z","mode":"gemGrab","map":"Undermine","map_id":15000011,"a":["RICO","MEEPLE","VINCE"],"b":["STU","BO","CHESTER"],"ra":[16,16,16],"rb":[15,15,16],"w":1}
+{"t":"20261202T190453.000Z","mode":"gemGrab","map":"Undermine","map_id":15000011,"a":["RICO","MEEPLE","VINCE"],"b":["STU","BO","CHESTER"],"ra":[16,16,16],"rb":[15,15,16],"w":1}
+{"t":"20261202T190225.000Z","mode":"gemGrab","map":"Undermine","map_id":15000011,"a":["RICO","MEEPLE","VINCE"],"b":["STU","BO","CHESTER"],"ra":[16,16,16],"rb":[15,15,16],"w":0}
+{"t":"20261202T033818.000Z","mode":"gemGrab","map":"Double Swoosh","map_id":15000115,"a":["MOE","PEARL","CLANCY"],"b":["LOU","AMBER","BO"],"ra":[15,15,15],"rb":[15,15,15],"w":1}
+{"t":"20261202T033620.000Z","mode":"gemGrab","map":"Double Swoosh","map_id":15000115,"a":["MOE","PEARL","CLANCY"],"b":["LOU","AMBER","BO"],"ra":[15,15,15],"rb":[15,15,15],"w":1}
+{"t":"20261202T130222.000Z","mode":"knockout","map":"Flaring Phoenix","map_id":15000440,"a":["BROCK","SPIKE","MR. P"],"b":["PIERCE","EDGAR","COLT"],"ra":[16,16,16],"rb":[16,16,16],"w":0}
+{"t":"20261202T125916.000Z","mode":"knockout","map":"Flaring Phoenix","map_id":15000440,"a":["BROCK","SPIKE","MR. P"],"b":["PIERCE","EDGAR","COLT"],"ra":[16,16,16],"rb":[16,16,16],"w":1}
+{"t":"20261202T125556.000Z","mode":"knockout","map":"Flaring Phoenix","map_id":15000440,"a":["BROCK","SPIKE","MR. P"],"b":["PIERCE","EDGAR","COLT"],"ra":[16,16,16],"rb":[16,16,16],"w":0}
+{"t":"20261202T114943.000Z","mode":"hotZone","map":"Ring of Fire","map_id":15000300,"a":["BO","SURGE","MR. P"],"b":["MORTIS","COLT","GRIFF"],"ra":[16,16,16],"rb":[16,16,16],"w":0}
+{"t":"20261202T114730.000Z","mode":"hotZone","map":"Ring of Fire","map_id":15000300,"a":["BO","SURGE","MR. P"],"b":["MORTIS","COLT","GRIFF"],"ra":[16,16,16],"rb":[16,16,16],"w":1}
+{"t":"20261202T114526.000Z","mode":"hotZone","map":"Ring of Fire","map_id":15000300,"a":["BO","SURGE","MR. P"],"b":["MORTIS","COLT","GRIFF"],"ra":[16,16,16],"rb":[16,16,16],"w":0}
+{"t":"20261202T044209.000Z","mode":"heist","map":"Kaboom Canyon","map_id":15000018,"a":["CARL","AMBER","ANGELO"],"b":["8-BIT","COLT","COLETTE"],"ra":[16,16,17],"rb":[17,17,17],"w":0}
+{"t":"20261202T044012.000Z","mode":"heist","map":"Kaboom Canyon","map_id":15000018,"a":["CARL","AMBER","ANGELO"],"b":["8-BIT","COLT","COLETTE"],"ra":[16,16,17],"rb":[17,17,17],"w":0}
+{"t":"20261202T043734.000Z","mode":"heist","map":"Kaboom Canyon","map_id":15000018,"a":["CARL","AMBER","ANGELO"],"b":["8-BIT","COLT","COLETTE"],"ra":[16,16,17],"rb":[17,17,17],"w":1}
+{"t":"20261202T042842.000Z","mode":"brawlBall","map":"Sneaky Fields","map_id":15000050,"a":["MAX","BIBI","LOU"],"b":["COLETTE","SURGE","EDGAR"],"ra":[16,17,17],"rb":[17,17,17],"w":null}
+{"t":"20261202T042454.000Z","mode":"brawlBall","map":"Sneaky Fields","map_id":15000050,"a":["MAX","BIBI","LOU"],"b":["COLETTE","SURGE","EDGAR"],"ra":[16,17,17],"rb":[17,17,17],"w":1}
+{"t":"20261202T042303.000Z","mode":"brawlBall","map":"Sneaky Fields","map_id":15000050,"a":["MAX","BIBI","LOU"],"b":["COLETTE","SURGE","EDGAR"],"ra":[16,17,17],"rb":[17,17,17],"w":0}
+{"t":"20261202T041656.000Z","mode":"heist","map":"Bridge Too Far","map_id":15000072,"a":["KAZE","CARL","COLT"],"b":["NANI","BROCK","ANGELO"],"ra":[16,17,17],"rb":[17,17,17],"w":1}
+{"t":"20261202T041534.000Z","mode":"heist","map":"Bridge Too Far","map_id":15000072,"a":["KAZE","CARL","COLT"],"b":["NANI","BROCK","ANGELO"],"ra":[16,17,17],"rb":[17,17,17],"w":1}
+{"t":"20261202T140453.000Z","mode":"brawlBall","map":"Sneaky Fields","map_id":15000050,"a":["ASH","COLT","SPIKE"],"b":["SURGE","EMZ","AMBER"],"ra":[17,17,17],"rb":[17,17,17],"w":0}
+{"t":"20261202T140201.000Z","mode":"brawlBall","map":"Sneaky Fields","map_id":15000050,"a":["ASH","COLT","SPIKE"],"b":["SURGE","EMZ","AMBER"],"ra":[17,17,17],"rb":[17,17,17],"w":0}
+{"t":"20261202T135811.000Z","mode":"brawlBall","map":"Pinball Dreams","map_id":15000118,"a":["CHESTER","STU","WILLOW"],"b":["GRIFF","AMBER","MAISIE"],"ra":[17,17,17],"rb":[17,17,17],"w":1}
+{"t":"20261202T135524.000Z","mode":"brawlBall","map":"Pinball Dreams","map_id":15000118,"a":["CHESTER","STU","WILLOW"],"b":["GRIFF","AMBER","MAISIE"],"ra":[17,17,17],"rb":[17,17,17],"w":1}
+{"t":"20261202T130601.000Z","mode":"gemGrab","map":"Hard Rock Mine","map_id":15000007,"a":["NAJIA","EDGAR","SURGE"],"b":["RICO","PEARL","LILY"],"ra":[16,16,16],"rb":[16,16,16],"w":0}
+{"t":"20261202T130358.000Z","mode":"gemGrab","map":"Hard Rock Mine","map_id":15000007,"a":["NAJIA","EDGAR","SURGE"],"b":["RICO","PEARL","LILY"],"ra":[16,16,16],"rb":[16,16,16],"w":1}
+{"t":"20261202T130201.000Z","mode":"gemGrab","map":"Hard Rock Mine","map_id":15000007,"a":["NAJIA","EDGAR","SURGE"],"b":["RICO","PEARL","LILY"],"ra":[16,16,16],"rb":[16,16,16],"w":0}
+{"t":"20261202T155228.000Z","mode":"gemGrab","map":"Hard Rock Mine","map_id":15000007,"a":["EMZ","BUZZ","LOU"],"b":["RUFFS","KIT","CHESTER"],"ra":[16,16,16],"rb":[16,16,16],"w":1}
+{"t":"20261202T154941.000Z","mode":"gemGrab","map":"Hard Rock Mine","map_id":15000007,"a":["EMZ","BUZZ","LOU"],"b":["RUFFS","KIT","CHESTER"],"ra":[16,16,16],"rb":[16,16,16],"w":1}
+{"t":"20261202T154402.000Z","mode":"hotZone","map":"Dueling Beetles","map_id":15000306,"a":["BERRY","GRAY","DOUG"],"b":["GALE","EDGAR","COLETTE"],"ra":[17,16,16],"rb":[17,17,17],"w":0}
+{"t":"20261202T154219.000Z","mode":"hotZone","map":"Dueling Beetles","map_id":15000306,"a":["BERRY","GRAY","DOUG"],"b":["GALE","EDGAR","COLETTE"],"ra":[17,16,16],"rb":[17,17,17],"w":0}
+{"t":"20261202T084423.000Z","mode":"knockout","map":"Flaring Phoenix","map_id":15000440,"a":["BROCK","VINCE","PEARL"],"b":["GRAY","MR. P","BELLE"],"ra":[17,18,17],"rb":[18,17,18],"w":0}
+{"t":"20261202T084045.000Z","mode":"knockout","map":"Flaring Phoenix","map_id":15000440,"a":["BROCK","VINCE","PEARL"],"b":["GRAY","MR. P","BELLE"],"ra":[17,18,17],"rb":[18,17,18],"w":0}
+{"t":"20261202T063549.000Z","mode":"heist","map":"Safe Zone","map_id":15000019,"a":["COLETTE","ANGELO","KAZE"],"b":["BROCK","8-BIT","MICO"],"ra":[17,17,17],"rb":[17,17,17],"w":1}
+{"t":"20261202T063433.000Z","mode":"heist","map":"Safe Zone","map_id":15000019,"a":["COLETTE","ANGELO","KAZE"],"b":["BROCK","8-BIT","MICO"],"ra":[17,17,17],"rb":[17,17,17],"w":1}
+{"t":"20261202T042309.000Z","mode":"brawlBall","map":"Pinball Dreams","map_id":15000118,"a":["GRIFF","LOU","STU"],"b":["MELODIE","8-BIT","MANDY"],"ra":[16,16,16],"rb":[16,15,15],"w":0}
+{"t":"20261202T042130.000Z","mode":"brawlBall","map":"Pinball Dreams","map_id":15000118,"a":["GRIFF","LOU","STU"],"b":["MELODIE","8-BIT","MANDY"],"ra":[16,16,16],"rb":[16,15,15],"w":0}
+{"t":"20261202T041456.000Z","mode":"gemGrab","map":"Double Swoosh","map_id":15000115,"a":["GALE","LUMI","JANET"],"b":["LOU","MINA","SPIKE"],"ra":[16,17,16],"rb":[17,17,17],"w":0}
+{"t":"20261202T041316.000Z","mode":"gemGrab","map":"Double Swoosh","map_id":15000115,"a":["GALE","LUMI","JANET"],"b":["LOU","MINA","SPIKE"],"ra":[16,17,16],"rb":[17,17,17],"w":0}
+{"t":"20261202T041109.000Z","mode":"gemGrab","map":"Double Swoosh","map_id":15000115,"a":["GALE","LUMI","JANET"],"b":["LOU","MINA","SPIKE"],"ra":[16,17,16],"rb":[17,17,17],"w":1}
+{"t":"20261202T120046.000Z","mode":"brawlBall","map":"Pinball Dreams","map_id":15000118,"a":["LOU","EMZ","MORTIS"],"b":["MR. P","MOE","EDGAR"],"ra":[16,16,16],"rb":[16,16,16],"w":1}
+{"t":"20261202T115951.000Z","mode":"brawlBall","map":"Pinball Dreams","map_id":15000118,"a":["LOU","EMZ","MORTIS"],"b":["MR. P","MOE","EDGAR"],"ra":[16,16,16],"rb":[16,16,16],"w":1}
+{"t":"20261202T115852.000Z","mode":"brawlBall","map":"Pinball Dreams","map_id":15000118,"a":["LOU","EMZ","MORTIS"],"b":["MR. P","MOE","EDGAR"],"ra":[16,16,16],"rb":[16,16,16],"w":0}
+{"t":"20261202T115251.000Z","mode":"brawlBall","map":"Center Stage","map_id":15000132,"a":["AMBER","STU","TICK"],"b":["LOU","GRIFF","SQUEAK"],"ra":[16,16,16],"rb":[16,16,16],"w":1}
+{"t":"20261202T115055.000Z","mode":"brawlBall","map":"Center Stage","map_id":15000132,"a":["AMBER","STU","TICK"],"b":["LOU","GRIFF","SQUEAK"],"ra":[16,16,16],"rb":[16,16,16],"w":1}
+{"t":"20261202T114626.000Z","mode":"hotZone","map":"Ring of Fire","map_id":15000300,"a":["BROCK","SURGE","CHUCK"],"b":["OTIS","BO","PEARL"],"ra":[16,16,15],"rb":[16,15,15],"w":0}
+{"t":"20261202T114343.000Z","mode":"hotZone","map":"Ring of Fire","map_id":15000300,"a":["BROCK","SURGE","CHUCK"],"b":["OTIS","BO","PEARL"],"ra":[16,16,15],"rb":[16,15,15],"w":1}
+{"t":"20261202T114117.000Z","mode":"hotZone","map":"Ring of Fire","map_id":15000300,"a":["BROCK","SURGE","CHUCK"],"b":["OTIS","BO","PEARL"],"ra":[16,16,15],"rb":[16,15,15],"w":0}
