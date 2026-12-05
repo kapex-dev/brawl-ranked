@@ -1,0 +1,44 @@
+name: meta
+
+# 밴픽 AI용 메타 수집 (전설 1 ~ 마스터 3)
+# GitHub 예약 실행은 잘 안 돌 수 있으니 cron-job.org에서 2시간마다
+# workflow_dispatch로 깨워 주는 것을 권장 (collect.yml과 같은 방식).
+on:
+  schedule:
+    - cron: "17 */3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: meta
+  cancel-in-progress: false
+
+jobs:
+  meta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Collect + build meta
+        env:
+          BS_API_KEY: ${{ secrets.BS_API_KEY }}
+        run: python3 meta_collect.py
+
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add data/ docs/meta.json
+          if git diff --cached --quiet; then
+            echo "no changes"
+            exit 0
+          fi
+          git commit -m "meta: update ranked meta data"
+          for i in 1 2 3 4 5; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            sleep $((i * 5))
+          done
+          exit 1
