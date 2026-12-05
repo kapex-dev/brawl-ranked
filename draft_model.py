@@ -37,6 +37,20 @@ WINDOW_DAYS = 14
 # 항목별 L2 세기 (클수록 0 쪽으로 강하게 누름)
 L2 = {"base": 1.0, "mode": 3.0, "map": 6.0, "vs": 8.0, "syn": 8.0}
 
+# 계층형 상성: 상성(x, y) = 역할 상성(역할x, 역할y) + 개별 보정(x, y)
+# 표본이 적은 조합은 개별 보정이 0으로 눌려 역할 상성을 기본값으로 쓰고,
+# 데이터가 쌓이면 개별 보정이 역할 규칙을 덮어쓴다. (출처: 게임 내 7개 클래스)
+ROLE_LIST = {
+    "대미지 딜러": "8-BIT,BUZZ LIGHTYEAR,CARL,CHESTER,CHUCK,CLANCY,COLETTE,COLT,EVE,LOLA,LUMI,MINA,MOE,NAJIA,NITA,PEARL,R-T,RICO,SHELLY,SPIKE,SURGE,TARA,VINCE",
+    "탱커": "ASH,BIBI,BOLT,BULL,BUSTER,DAMIAN,DARRYL,DRACO,EL PRIMO,FRANK,HANK,JACKY,MEG,OLLIE,ROSA,TRUNK",
+    "저격수": "ANGELO,BEA,BELLE,BONNIE,BROCK,JANET,MAISIE,MANDY,NANI,PIERCE,PIPER",
+    "투척수": "BARLEY,DYNAMIKE,GROM,JUJU,LARRY & LAWRIE,PENNY,SPROUT,TICK",
+    "컨트롤러": "AMBER,BO,CHARLIE,COSMO,EMZ,FINX,GALE,GENE,GRIFF,JESSIE,LOU,MEEPLE,MR. P,OTIS,SANDY,SIRIUS,SQUEAK,WILLOW,ZIGGY",
+    "어쌔신": "ALLI,BUZZ,CORDELIUS,CROW,EDGAR,FANG,GIGI,KAZE,KENJI,LEON,LILY,MELODIE,MICO,MORTIS,NORI,SAM,SHADE,STARR NOVA,STU",
+    "서포터": "BERRY,BYRON,DOUG,GLOWY,GRAY,GUS,JAE-YONG,KIT,MAX,PAM,POCO,RUFFS,WENDY",
+}
+ROLE = {n: r for r, names in ROLE_LIST.items() for n in names.split(",")}
+
 
 # ---------------------------------------------------------------- 데이터
 
@@ -110,6 +124,10 @@ def features(space, mode, map_name, a, b, create=False):
                 continue
             p = pair(x, y)
             add("vs", p, 1.0 if p[0] == x else -1.0)   # c(p0,p1) 기준으로 부호
+            rx, ry = ROLE.get(x), ROLE.get(y)
+            if rx and ry and rx != ry:                  # 역할 상성 (같은 역할끼리는 0)
+                q = pair(rx, ry)
+                add("role", q, 1.0 if q[0] == rx else -1.0)
     return list(out.items())
 
 
@@ -194,14 +212,16 @@ def train():
     best = None
     # 1단계: 브롤러 강함 세기
     for b in (3, 10, 30, 100):
-        lam = {"base": b, "mode": 1e9, "map": 1e9, "vs": 1e9, "syn": 1e9}
+        lam = {"base": b, "mode": 1e9, "map": 1e9, "vs": 1e9, "syn": 1e9, "role": 1e9}
         w = fit(np, *tr_a, tr_y, l2_vec(lam), epochs=250)
         met = evaluate(np, w, *te_a, te_y)
         if best is None or met["logloss"] < best[1]["logloss"]:
             best = (lam, met)
     base_metrics = best[1]
     # 2단계: 맵/모드 보정, 3단계: 카운터/시너지 (안 쓰는 게 낫다면 1e9 = 끔)
+    # 순서가 중요: 역할 상성(기본값)을 먼저 정하고, 그 위에 개별 보정(vs/syn)의 세기를 고른다
     for keys, grid in ((("mode", "map"), (10, 30, 100, 300, 1000, 1e9)),
+                       (("role",), (0.3, 1, 3, 10, 30, 100, 1e9)),
                        (("vs", "syn"), (30, 100, 300, 1000, 3000, 1e9))):
         cur = best
         for k in grid:
@@ -219,7 +239,7 @@ def train():
     all_f, all_y = build(np, rows, sp, True)
     w = fit(np, *to_arrays(np, all_f), all_y, np.array([chosen[g] for g in sp.group]))
 
-    model = {"base": {}, "mode": {}, "map": {}, "vs": {}, "syn": {}}
+    model = {"base": {}, "mode": {}, "map": {}, "vs": {}, "syn": {}, "role": {}}
     for (group, key), i in sp.index.items():
         val = round(float(w[i]), 4)
         if abs(val) < 0.002:
@@ -230,6 +250,8 @@ def train():
             model[group].setdefault(key[0], {})[key[1]] = val
         elif group == "vs":
             model["vs"][key[0] + ">" + key[1]] = val
+        elif group == "role":
+            model["role"][key[0] + ">" + key[1]] = val
         else:
             model["syn"][key[0] + "+" + key[1]] = val
 
@@ -248,8 +270,9 @@ def train():
         "validation": {"model": val_metrics, "brawler_strength_only": base_metrics,
                        "coin_flip_logloss": 0.6931, "test_matches": len(te_y)},
         "l2": {k: (None if v >= 1e9 else v) for k, v in chosen.items()},
-        "how_to_use": "logit(A승) = Σ_A score − Σ_B score + Σ_{x∈A,y∈B} vs + Σ_A syn − Σ_B syn; "
-                      "score = base[x]+mode[mode][x]+map[map][x]; vs['X>Y'] = −vs['Y>X'] (키는 이름순 하나만 저장)",
+        "how_to_use": "logit(A승) = Σ_A score − Σ_B score + Σ_{x∈A,y∈B} (vs + role) + Σ_A syn − Σ_B syn; "
+                      "score = base[x]+mode[mode][x]+map[map][x]; vs['X>Y'] = −vs['Y>X'], role['R1>R2'] 도 같은 방식 (roles = 브롤러→역할)",
+        "roles": ROLE,
         "maps": maps,
         "games": games,
         **model,
@@ -277,7 +300,14 @@ class Draft:
             return 0.0
         p = pair(x, y)
         c = self.m["vs"].get(p[0] + ">" + p[1], 0.0)
-        return c if p[0] == x else -c
+        c = c if p[0] == x else -c
+        roles = self.m.get("roles", {})
+        rx, ry = roles.get(x), roles.get(y)
+        if rx and ry and rx != ry:
+            q = pair(rx, ry)
+            r = self.m.get("role", {}).get(q[0] + ">" + q[1], 0.0)
+            c += r if q[0] == rx else -r
+        return c
 
     def syn(self, x, y):
         p = pair(x, y)
