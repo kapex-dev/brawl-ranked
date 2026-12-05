@@ -101,7 +101,7 @@ def pair(x, y):
     return (x, y) if x < y else (y, x)
 
 
-def features(space, mode, map_name, a, b, create=False):
+def features(space, mode, map_name, a, b, create=False, rank_diff=0.0):
     """한 경기의 (특징 번호, 값) 목록. 없는 특징은 건너뛴다."""
     out = {}
 
@@ -110,6 +110,10 @@ def features(space, mode, map_name, a, b, create=False):
         if i is not None:
             out[i] = out.get(i, 0.0) + v
 
+    # 팀 평균 랭크 차이: 실력 차이로 이긴 몫을 브롤러 강함에서 빼 준다
+    # (실시간 추천에서는 상대 랭크를 모르므로 0으로 두고 계산)
+    if rank_diff:
+        add("rank", "diff", rank_diff)
     for team, sign in ((a, 1.0), (b, -1.0)):
         for x in team:
             add("base", x, sign)
@@ -184,7 +188,8 @@ def evaluate(np, w, idx, val, y):
 
 
 def build(np, rows, space, create):
-    feats = [features(space, m["mode"], m["map"], m["a"], m["b"], create) for m in rows]
+    rd = lambda m: (sum(m["ra"]) - sum(m["rb"])) / 3.0
+    feats = [features(space, m["mode"], m["map"], m["a"], m["b"], create, rd(m)) for m in rows]
     y = np.array([float(m["w"]) for m in rows])
     return feats, y
 
@@ -212,7 +217,7 @@ def train():
     best = None
     # 1단계: 브롤러 강함 세기
     for b in (3, 10, 30, 100):
-        lam = {"base": b, "mode": 1e9, "map": 1e9, "vs": 1e9, "syn": 1e9, "role": 1e9}
+        lam = {"base": b, "mode": 1e9, "map": 1e9, "vs": 1e9, "syn": 1e9, "role": 1e9, "rank": 1}
         w = fit(np, *tr_a, tr_y, l2_vec(lam), epochs=250)
         met = evaluate(np, w, *te_a, te_y)
         if best is None or met["logloss"] < best[1]["logloss"]:
@@ -239,7 +244,7 @@ def train():
     all_f, all_y = build(np, rows, sp, True)
     w = fit(np, *to_arrays(np, all_f), all_y, np.array([chosen[g] for g in sp.group]))
 
-    model = {"base": {}, "mode": {}, "map": {}, "vs": {}, "syn": {}, "role": {}}
+    model = {"base": {}, "mode": {}, "map": {}, "vs": {}, "syn": {}, "role": {}, "rank": {}}
     for (group, key), i in sp.index.items():
         val = round(float(w[i]), 4)
         if abs(val) < 0.002:
@@ -252,6 +257,8 @@ def train():
             model["vs"][key[0] + ">" + key[1]] = val
         elif group == "role":
             model["role"][key[0] + ">" + key[1]] = val
+        elif group == "rank":
+            model["rank"]["per_rank"] = val
         else:
             model["syn"][key[0] + "+" + key[1]] = val
 
