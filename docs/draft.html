@@ -329,6 +329,9 @@ function renderDraft(){
     ${autoBar()}
     <h2>밴</h2>
     <div class="slots bans">${S.bans.map((x,i) => slotHtml("bans", i, x)).join("")}</div>
+    <div class="row" style="margin:8px 0 2px"><span class="muted small">선픽</span>
+      <span class="chip ${S.firstTeam==="ally"?"on":""}" data-first="ally">우리</span>
+      <span class="chip ${S.firstTeam==="enemy"?"on":""}" data-first="enemy">상대</span></div>
     <div class="teamlbl ally">우리 팀</div>
     <div class="slots">${S.ally.map((x,i) => slotHtml("ally", i, x)).join("")}</div>
     <div class="teamlbl enemy">상대 팀</div>
@@ -362,7 +365,7 @@ function turnInfo(){
   if (k >= 6) return {phase: "done"};
   if (k === 0) {
     const banPhase = S.auto.last ? bansN < 6 : (bansN > 0 && bansN < 6);
-    return {phase: banPhase ? "ban" : "pick", next: null, k};
+    return {phase: banPhase ? "ban" : "pick", next: S.firstTeam || null, first: S.firstTeam || null, k};
   }
   let first = null;
   const asAlly = x === A[k] && y === B[k], asEnemy = x === B[k] && y === A[k];
@@ -447,13 +450,18 @@ function renderMeta(){
 }
 
 function nextEmpty(){
-  const order = [["bans",6],["ally",3],["enemy",3]];
-  const startG = order.findIndex(o => o[0] === S.active.group);
-  for (let k=0;k<order.length;k++){
-    const [g,n] = order[(startG+k)%order.length];
-    const arr = S[g];
-    for (let i=(k===0?S.active.i:0); i<n; i++) if (!arr[i]) { S.active = {group:g, i}; return; }
+  // 밴을 넣는 중이면 다음 밴 칸
+  if (S.active.group === "bans") {
+    const i = S.bans.indexOf(null);
+    if (i >= 0) { S.active = {group:"bans", i}; return; }
   }
+  // 픽은 1-2-2-1 순서대로 다음 팀의 빈칸으로
+  const t = turnInfo();
+  if (t.phase === "done") return;
+  let team = t.next || S.firstTeam || (S.active.group === "enemy" ? "enemy" : "ally");
+  let i = S[team].indexOf(null);
+  if (i < 0) { team = team === "ally" ? "enemy" : "ally"; i = S[team].indexOf(null); }
+  if (i >= 0) S.active = {group: team, i};
 }
 function place(x){
   const g = S.active.group, i = S.active.i;
@@ -478,6 +486,10 @@ function bind(){
     S.map = el.dataset.map; store.set("map", S.map); S.manualMap = true; S.mapOpen = false; S.mapQ = "";
     if (RG && S.auto.draft && Date.now() - S.auto.last < 8000) RG.learnMap(S.map);   // 이 배너 = 이 맵
     render(); });
+  document.querySelectorAll("[data-first]").forEach(el => el.onclick = () => {
+    S.firstTeam = S.firstTeam === el.dataset.first ? null : el.dataset.first;
+    if (S.active.group !== "bans" || S.bans.every(Boolean)) nextEmpty();
+    render(); });
   document.querySelectorAll("[data-person]").forEach(el => el.onclick = () => {
     S.person = el.dataset.person; store.set("person", S.person); render(); });
   document.querySelectorAll(".slot").forEach(el => el.onclick = e => {
@@ -486,9 +498,9 @@ function bind(){
     S.active = {group: el.dataset.g, i: +el.dataset.i}; render(); });
   document.querySelectorAll("[data-b]").forEach(el => el.onclick = () => place(el.dataset.b));
   document.querySelectorAll("[data-pick]").forEach(el => el.onclick = () => {
-    const i = S.ally.indexOf(null); if (i < 0) return; S.ally[i] = el.dataset.pick; S.planned.ally[i] = true; nextEmpty(); render(); });
+    const i = S.ally.indexOf(null); if (i < 0) return; S.ally[i] = el.dataset.pick; S.planned.ally[i] = true; S.active = {group:"ally", i}; nextEmpty(); render(); });
   document.querySelectorAll("[data-ban]").forEach(el => el.onclick = () => {
-    const i = S.bans.indexOf(null); if (i < 0) return; S.bans[i] = el.dataset.ban; nextEmpty(); render(); });
+    const i = S.bans.indexOf(null); if (i < 0) return; S.bans[i] = el.dataset.ban; S.active = {group:"bans", i}; nextEmpty(); render(); });
   const bq = $("bq");
   // 다시 그리지 않고 목록만 숨김 처리 → 한글 조합(ㄱ+ㅏ→가)이 끊기지 않음
   if (bq) bq.oninput = e => { S.q = e.target.value; const q = S.q.trim().toLowerCase();
