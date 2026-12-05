@@ -61,6 +61,8 @@
   .bcell span{font-size:10px;text-align:center;line-height:1.15;margin-top:2px;max-width:56px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .bcell.taken{opacity:.25;pointer-events:none}
   .bcell .wp{font-size:10px;line-height:1.1}
+  .roles{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0 6px}
+  .roles .chip{font-size:12px;padding:4px 9px}
   .dlayout{display:grid;grid-template-columns:minmax(300px,400px) 1fr;gap:10px;align-items:start}
   .dlayout>div{min-width:0}
   @media (max-width:700px){.dlayout{grid-template-columns:1fr}}
@@ -154,7 +156,19 @@ const pct = p => (p*100).toFixed(1) + "%";
 
 let M, NK, D, META = null;
 let ids = {}, ko = {};
+const ROLE_ORDER = ["대미지 딜러","탱커","저격수","투척수","컨트롤러","어쌔신","서포터"];
+// 브롤러 검색: 글자 + 역할군 둘 다 맞아야 보임
+function bMatch(x, q){
+  if (S.role && (M.roles || {})[x] !== S.role) return false;
+  return !q || bName(x).includes(q) || x.toLowerCase().includes(q);
+}
+function applyBFilter(){
+  const q = (S.q || "").trim().toLowerCase();
+  document.querySelectorAll(".bcell[data-b]").forEach(el => { el.style.display = bMatch(el.dataset.b, q) ? "" : "none"; });
+  document.querySelectorAll("[data-role]").forEach(el => el.classList.toggle("on", el.dataset.role === (S.role || "")));
+}
 const S = {
+  role: "",
   tab: "draft",
   map: store.get("map", null),
   person: store.get("person", ""),
@@ -364,7 +378,9 @@ function renderDraft(){
 
   <div class="card">
     <input type="search" id="bq" placeholder="브롤러 검색 (한글/영어)" value="${esc(S.q)}">
-    <div class="grid">${shown.map(x => `<div class="bcell ${taken.has(x)?"taken":""}" data-b="${x}"${q && !(bName(x).includes(q) || x.toLowerCase().includes(q)) ? ' style="display:none"' : ""}>
+    <div class="roles">${["", ...ROLE_ORDER.filter(r => Object.values(M.roles || {}).includes(r))].map(r =>
+      `<span class="chip ${r === (S.role || "") ? "on" : ""}" data-role="${r}">${r || "전체"}</span>`).join("")}</div>
+    <div class="grid">${shown.map(x => `<div class="bcell ${taken.has(x)?"taken":""}" data-b="${x}"${bMatch(x, q) ? "" : ' style="display:none"'}>
       <img src="${bImg(x)}" alt="" loading="lazy"><span>${esc(bName(x))}</span>${cellP[x] !== undefined ? `<b class="wp ${cellP[x] >= pLive ? "pos" : "neg"}">${Math.round(cellP[x]*100)}%</b>` : ""}</div>`).join("")}</div>
   </div>
   <div class="hint">전설 1~마스터 3 경기 ${M.matches.toLocaleString()}판으로 학습. 검증 정확도 ${(M.validation.model.accuracy*100).toFixed(1)}%
@@ -529,9 +545,9 @@ function bind(){
     const i = S.bans.indexOf(null); if (i < 0) return; S.bans[i] = el.dataset.ban; S.active = {group:"bans", i}; nextEmpty(); render(); });
   const bq = $("bq");
   // 다시 그리지 않고 목록만 숨김 처리 → 한글 조합(ㄱ+ㅏ→가)이 끊기지 않음
-  if (bq) bq.oninput = e => { S.q = e.target.value; const q = S.q.trim().toLowerCase();
-    document.querySelectorAll(".bcell[data-b]").forEach(el => { const x = el.dataset.b;
-      el.style.display = (!q || bName(x).includes(q) || x.toLowerCase().includes(q)) ? "" : "none"; }); };
+  if (bq) bq.oninput = e => { S.q = e.target.value; applyBFilter(); };
+  document.querySelectorAll("[data-role]").forEach(el => el.onclick = () => {
+    S.role = S.role === el.dataset.role ? "" : el.dataset.role; applyBFilter(); });
   const rs = $("reset");
   if (rs) rs.onclick = () => { resetDraft(); render(); };
   document.querySelectorAll("[data-cand]").forEach(el => el.onclick = () => place(el.dataset.cand));
