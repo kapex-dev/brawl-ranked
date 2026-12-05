@@ -266,10 +266,13 @@ function render(){
   bind();
 }
 
+function mapMatch(name, mode, q){
+  return !q || name.toLowerCase().includes(q) || mapKo(name).includes(q) || (MODE_KO[mode]||"").includes(q);
+}
 function renderMapCard(){
   const maps = sortedMaps();
   const q = S.mapQ.trim().toLowerCase();
-  const list = maps.filter(m => !q || m.name.toLowerCase().includes(q) || mapKo(m.name).includes(q) || (MODE_KO[m.mode]||"").includes(q));
+  const list = maps;
   const cur = S.map;
   return `<div class="card">
     <div class="mapsel" id="mapsel">
@@ -280,7 +283,7 @@ function renderMapCard(){
     </div>
     <div class="maplist ${S.mapOpen ? "open" : ""}">
       <input type="search" id="mapq" placeholder="맵 이름이나 모드 검색" value="${esc(S.mapQ)}">
-      ${list.map(m => `<div class="mapitem" data-map="${esc(m.name)}">
+      ${list.map(m => `<div class="mapitem" data-map="${esc(m.name)}" data-mode="${esc(m.mode)}"${mapMatch(m.name, m.mode, q) ? "" : ' style="display:none"'}>
         <img src="${mapImg(m.name)}" alt="" onerror="this.style.visibility='hidden'">
         <div><div>${esc(mapKo(m.name))}</div><div class="muted small">${esc(MODE_KO[m.mode]||m.mode)} · ${m.games}판</div></div></div>`).join("")}
     </div>
@@ -467,7 +470,10 @@ function bind(){
   const $ = id => document.getElementById(id);
   $("mapsel").onclick = () => { S.mapOpen = !S.mapOpen; render(); if (S.mapOpen) $("mapq")?.focus(); };
   const mq = $("mapq");
-  if (mq) mq.oninput = e => { S.mapQ = e.target.value; const pos = e.target.selectionStart; render(); const n=$("mapq"); n.focus(); n.setSelectionRange(pos,pos); };
+  // 다시 그리지 않고 숨김 처리 → 한글 조합이 끊기지 않음
+  if (mq) mq.oninput = e => { S.mapQ = e.target.value; const q = S.mapQ.trim().toLowerCase();
+    document.querySelectorAll(".mapitem[data-map]").forEach(el => {
+      el.style.display = mapMatch(el.dataset.map, el.dataset.mode, q) ? "" : "none"; }); };
   document.querySelectorAll("[data-map]").forEach(el => el.onclick = () => {
     S.map = el.dataset.map; store.set("map", S.map); S.manualMap = true; S.mapOpen = false; S.mapQ = "";
     if (RG && S.auto.draft && Date.now() - S.auto.last < 8000) RG.learnMap(S.map);   // 이 배너 = 이 맵
