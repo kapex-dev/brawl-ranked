@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>데모: 지금 모델 vs 계층형(역할 상성)</title>
+<style>
+  :root{ --bg:#0f1117; --panel:#171a23; --panel2:#1e2230; --line:#2a2f40; --text:#e8eaf0; --muted:#8b91a5; --win:#3ecf8e; --lose:#f0566a; --accent:#f5b83d; --a:#7aa2f7; --b:#e879f9; }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 "Pretendard","Malgun Gothic",system-ui,sans-serif}
+  header{padding:12px 16px;border-bottom:1px solid var(--line)}
+  header h1{font-size:17px;margin:0 0 4px}
+  header p{margin:0;color:var(--muted);font-size:12px}
+  main{max-width:980px;margin:0 auto;padding:12px 14px 60px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+  .card h2{font-size:14px;margin:0 0 10px}
+  .muted{color:var(--muted)} .small{font-size:11px}
+  .pos{color:var(--win)} .neg{color:var(--lose)}
+  table{border-collapse:collapse;width:100%;font-size:13px}
+  td,th{padding:6px;border-bottom:1px solid var(--line);text-align:right}
+  td:first-child,th:first-child{text-align:left}
+  .ta{color:var(--a)} .tb{color:var(--b)}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  select,input{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit}
+  .btn{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer;color:var(--text);font:inherit;font-size:12px}
+  .btn.on{border-color:var(--accent);color:var(--accent)}
+  .picks{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+  .pk{display:flex;align-items:center;gap:6px;background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:3px 10px 3px 3px;font-size:12px;cursor:pointer}
+  .pk img{width:26px;height:26px;border-radius:50%}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:700px){.two{grid-template-columns:1fr}}
+  .rec{display:flex;align-items:center;gap:8px;padding:6px 2px;border-bottom:1px solid var(--line)}
+  .rec:last-child{border-bottom:0}
+  .rec img{width:34px;height:34px;border-radius:8px}
+  .rec .rk{width:16px;color:var(--muted);text-align:center;font-weight:700}
+  .rec .nm{font-weight:600}
+  .rec .num{margin-left:auto;text-align:right;white-space:nowrap}
+  .rec .big{font-weight:700}
+  .moved{font-size:10px;margin-left:4px}
+  .heat td{text-align:center;font-size:12px;padding:5px 3px}
+  .heat th{font-size:11px;text-align:center;padding:4px 2px;color:var(--muted);font-weight:500}
+  .bar{height:6px;border-radius:3px;background:var(--panel2);overflow:hidden;margin-top:6px}
+  .bar>div{height:100%;background:var(--accent);transition:width .2s}
+  .note{font-size:12px;color:var(--muted);line-height:1.6}
+</style>
+</head>
+<body>
+<header>
+  <h1>🧪 데모: 지금 모델(A) vs 계층형 역할 상성(B)</h1>
+  <p>같은 경기 데이터, 같은 학습/검증 분할로 두 모델을 이 브라우저에서 직접 학습시켜 비교해. 실제 앱에는 아직 안 들어가 있어.</p>
+</header>
+<main id="app">
+  <div class="card"><h2>학습 중…</h2><div id="prog" class="muted small">데이터 받는 중</div><div class="bar"><div id="pbar" style="width:3%"></div></div></div>
+</main>
+<script>
+"use strict";
+const RAW = "https://raw.githubusercontent.com/kapex-dev/brawl-ranked/meta-data/";
+const ICON = id => `https://cdn.brawlify.com/brawlers/borderless/${id}.png`;
+const MIN_RANK = 16, MAX_RANK = 21, DAYS = 14;
+const ROLE_LIST = {
+  "대미지 딜러": "8-BIT,BUZZ LIGHTYEAR,CARL,CHESTER,CHUCK,CLANCY,COLETTE,COLT,EVE,LOLA,LUMI,MINA,MOE,NAJIA,NITA,PEARL,R-T,RICO,SHELLY,SPIKE,SURGE,TARA,VINCE",
+  "탱커": "ASH,BIBI,BOLT,BULL,BUSTER,DAMIAN,DARRYL,DRACO,EL PRIMO,FRANK,HANK,JACKY,MEG,OLLIE,ROSA,TRUNK",
+  "저격수": "ANGELO,BEA,BELLE,BONNIE,BROCK,JANET,MAISIE,MANDY,NANI,PIERCE,PIPER",
+  "투척수": "BARLEY,DYNAMIKE,GROM,JUJU,LARRY & LAWRIE,PENNY,SPROUT,TICK",
+  "컨트롤러": "AMBER,BO,CHARLIE,COSMO,EMZ,FINX,GALE,GENE,GRIFF,JESSIE,LOU,MEEPLE,MR. P,OTIS,SANDY,SIRIUS,SQUEAK,WILLOW,ZIGGY",
+  "어쌔신": "ALLI,BUZZ,CORDELIUS,CROW,EDGAR,FANG,GIGI,KAZE,KENJI,LEON,LILY,MELODIE,MICO,MORTIS,NORI,SAM,SHADE,STARR NOVA,STU",
+  "서포터": "BERRY,BYRON,DOUG,GLOWY,GRAY,GUS,JAE-YONG,KIT,MAX,PAM,POCO,RUFFS,WENDY",
+};
+const ROLES = Object.keys(ROLE_LIST);
+const ROLE = {}; for (const [r, s] of Object.entries(ROLE_LIST)) for (const n of s.split(",")) ROLE[n] = r;
+const MODE_KO = {gemGrab:"젬 그랩",brawlBall:"브롤 볼",heist:"하이스트",bounty:"바운티",hotZone:"핫 존",knockout:"녹아웃"};
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pct = p => (p*100).toFixed(1) + "%";
+const tick = () => new Promise(r => setTimeout(r, 0));
+const prog = (t, f) => { const p = document.getElementById("prog"), b = document.getElementById("pbar"); if (p) p.textContent = t; if (b && f != null) b.style.width = Math.round(f*100) + "%"; };
+
+let ids = {}, ko = {}, NK = {}, L2 = null, ROWS = [], MAPS = {}, GAMES = {};
+let A = null, B = null, METRICS = null;
+const S = { map: null, ally: [], enemy: [], side: "enemy", q: "" };
+
+// ------------------------------------------------------------ 특징
+const pair = (x, y) => x < y ? [x, y] : [y, x];
+function feats(m, withRole, space, create){
+  const out = new Map();
+  const add = (g, key, v) => { const k = g + "|" + key; let i = space.idx.get(k);
+    if (i === undefined) { if (!create) return; i = space.grp.length; space.idx.set(k, i); space.grp.push(g); }
+    out.set(i, (out.get(i) || 0) + v); };
+  for (const [team, s] of [[m.a, 1], [m.b, -1]]) {
+    for (const x of team) { add("base", x, s); add("mode", m.mode + "|" + x, s); add("map", m.map + "|" + x, s); }
+    for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) add("syn", pair(team[i], team[j]).join("+"), s);
+  }
+  for (const x of m.a) for (const y of m.b) {
+    if (x === y) continue;
+    const p = pair(x, y); add("vs", p.join(">"), p[0] === x ? 1 : -1);
+    if (withRole) { const rx = ROLE[x], ry = ROLE[y];
+      if (rx && ry && rx !== ry) { const q = pair(rx, ry); add("role", q.join(">"), q[0] === rx ? 1 : -1); } }
+  }
+  return [...out.entries()];
+}
+function pack(rows, withRole, space, create){
+  const F = rows.map(m => feats(m, withRole, space, create));
+  const K = Math.max(...F.map(f => f.length));
+  const idx = new Int32Array(rows.length * K), val = new Float64Array(rows.length * K);
+  F.forEach((f, r) => f.forEach(([i, v], c) => { idx[r*K + c] = i; val[r*K + c] = v; }));
+  return { idx, val, K, n: rows.length, y: Float64Array.from(rows, m => m.w) };
+}
+async function fit(D, space, lam, label, epochs = 220){
+  const d = space.grp.length, l2 = Float64Array.from(space.grp, g => lam[g] ?? 1e9), on = l2.map(v => v < 1e9 ? 1 : 0);
+  const w = new Float64Array(d), m1 = new Float64Array(d), m2 = new Float64Array(d), g = new Float64Array(d);
+  const b1 = .9, b2 = .999, lr = .05, n = D.n, K = D.K;
+  for (let t = 1; t <= epochs; t++) {
+    g.fill(0);
+    for (let r = 0; r < n; r++) { let z = 0; const o = r*K; for (let c = 0; c < K; c++) z += w[D.idx[o+c]] * D.val[o+c];
+      const e = 1/(1+Math.exp(-z)) - D.y[r]; for (let c = 0; c < K; c++) { const v = D.val[o+c]; if (v) g[D.idx[o+c]] += e * v; } }
+    const step = lr * (1 - (t-1)/epochs) + 1e-4;
+    for (let i = 0; i < d; i++) { if (!on[i]) { w[i] = 0; continue; }
+      const gi = g[i]/n + l2[i]*w[i]/n; m1[i] = b1*m1[i] + (1-b1)*gi; m2[i] = b2*m2[i] + (1-b2)*gi*gi;
+      w[i] -= step * (m1[i]/(1-b1**t)) / (Math.sqrt(m2[i]/(1-b2**t)) + 1e-8); }
+    if (t % 20 === 0) { prog(`${label} · ${t}/${epochs}`); await tick(); }
+  }
+  return w;
+}
+function evaluate(w, D){
+  let ll = 0, ok = 0, cn = 0, cok = 0;
+  for (let r = 0; r < D.n; r++) { let z = 0; const o = r*D.K; for (let c = 0; c < D.K; c++) z += w[D.idx[o+c]] * D.val[o+c];
+    const p = Math.min(1-1e-6, Math.max(1e-6, 1/(1+Math.exp(-z)))), y = D.y[r];
+    ll -= y*Math.log(p) + (1-y)*Math.log(1-p); const hit = (p > .5) === (y > .5); ok += hit;
+    if (p >= .6 || p <= .4) { cn++; cok += hit; } }
+  return { logloss: ll/D.n, acc: ok/D.n, confShare: cn/D.n, confAcc: cn ? cok/cn : 0 };
+}
+// 학습된 가중치 → 조회용 모델
+function toModel(w, space){
+  const W = {}; for (const [k, i] of space.idx) if (w[i]) W[k] = w[i];
+  return W;
+}
+function logit(W, map, a, b, withRole){
+  const mode = (MAPS[map] || {}).mode; let z = 0;
+  const sc = x => (W["base|"+x]||0) + (W["mode|"+mode+"|"+x]||0) + (W["map|"+map+"|"+x]||0);
+  for (const x of a) z += sc(x); for (const y of b) z -= sc(y);
+  for (const [t, s] of [[a, 1], [b, -1]]) for (let i = 0; i < t.length; i++) for (let j = i+1; j < t.length; j++) z += s * (W["syn|"+pair(t[i],t[j]).join("+")]||0);
+  for (const x of a) for (const y of b) z += cross(W, x, y, withRole);
+  return z;
+}
+function cross(W, x, y, withRole){
+  if (x === y) return 0;
+  const p = pair(x, y); let v = (W["vs|"+p.join(">")]||0) * (p[0] === x ? 1 : -1);
+  if (withRole) { const rx = ROLE[x], ry = ROLE[y]; if (rx && ry && rx !== ry) { const q = pair(rx, ry); v += (W["role|"+q.join(">")]||0) * (q[0] === rx ? 1 : -1); } }
+  return v;
+}
+const sig = z => 1/(1+Math.exp(-z));
+
+// ------------------------------------------------------------ 데이터 → 두 모델 학습
+async function run(){
+  const [d, nk] = await Promise.all([fetch("data.json").then(r => r.json()), fetch("names_ko.json").then(r => r.json())]);
+  ids = d.brawler_ids; NK = nk;
+  for (const [n, id] of Object.entries(ids)) ko[n] = (nk.brawlers_by_id||{})[id] || n;
+  const cur = await fetch(RAW + "model.json", {cache:"no-cache"}).then(r => r.json());
+  L2 = Object.fromEntries(Object.entries(cur.l2).map(([k, v]) => [k, v == null ? 1e9 : v]));
+  const today = new Date(); const files = [];
+  for (let i = 0; i <= DAYS; i++) { const t = new Date(today - i*864e5); files.push(t.toISOString().slice(0,10)); }
+  let got = 0;
+  const texts = await Promise.all(files.map(async f => { const r = await fetch(RAW + "matches/" + f + ".jsonl"); got++; prog(`경기 파일 받는 중 ${got}/${files.length}`, .03 + .12*got/files.length); return r.ok ? r.text() : ""; }));
+  for (const t of texts) for (const line of t.split("\n")) { if (!line) continue; let m; try { m = JSON.parse(line); } catch (e) { continue; }
+    if (m.w == null) continue; if (![...m.ra, ...m.rb].every(r => Number.isInteger(r) && r >= MIN_RANK && r <= MAX_RANK)) continue; ROWS.push(m); }
+  ROWS.sort((p, q) => p.t < q.t ? -1 : 1);
+  for (const m of ROWS) { (MAPS[m.map] ||= {mode: m.mode, games: 0}).games++; for (const x of [...m.a, ...m.b]) GAMES[x] = (GAMES[x]||0) + 1; }
+  prog(`전설~마스터 경기 ${ROWS.length.toLocaleString()}판`, .16); await tick();
+
+  const cut = Math.floor(ROWS.length * .85), tr = ROWS.slice(0, cut), te = ROWS.slice(cut);
+  // A: 지금 구조
+  const spA = {idx: new Map(), grp: []};
+  const trA = pack(tr, false, spA, true), teA = pack(te, false, spA, false);
+  const wA = await fit(trA, spA, L2, "A 학습 (지금 모델)"); prog("A 검증", .35); const mA = evaluate(wA, teA);
+  // B: + 역할 상성, 세기는 검증으로 고른다
+  const spB = {idx: new Map(), grp: []};
+  const trB = pack(tr, true, spB, true), teB = pack(te, true, spB, false);
+  let best = null, grid = [3, 10, 30, 100, 300], k = 0;
+  for (const lr of grid) { k++; const w = await fit(trB, spB, {...L2, role: lr}, `B 학습: 역할 세기 후보 ${k}/${grid.length}`, 180);
+    const mt = evaluate(w, teB); prog(`B 후보 ${k}: 검증 손실 ${mt.logloss.toFixed(4)}`, .35 + .45*k/grid.length);
+    if (!best || mt.logloss < best.m.logloss) best = {lr, w, m: mt}; }
+  const roleUseful = best.m.logloss < mA.logloss;
+  METRICS = { n: ROWS.length, test: te.length, A: mA, B: best.m, roleLam: best.lr, roleUseful };
+  // 전체 데이터로 다시 학습 (보여 주기용)
+  prog("전체 데이터로 A 다시 학습", .82);
+  const spA2 = {idx: new Map(), grp: []}, allA = pack(ROWS, false, spA2, true); A = toModel(await fit(allA, spA2, L2, "A 전체 학습"), spA2);
+  prog("전체 데이터로 B 다시 학습", .92);
+  const spB2 = {idx: new Map(), grp: []}, allB = pack(ROWS, true, spB2, true); B = toModel(await fit(allB, spB2, {...L2, role: best.lr}, "B 전체 학습"), spB2);
+  S.map = Object.entries(MAPS).sort((p, q) => q[1].games - p[1].games)[0][0];
+  render();
+}
+
+// ------------------------------------------------------------ 추천 비교
+function recs(W, withRole){
+  const taken = new Set([...S.ally, ...S.enemy]);
+  const zb = logit(W, S.map, S.ally, S.enemy, withRole);
+  const out = [];
+  for (const x of Object.keys(GAMES)) { if (taken.has(x) || GAMES[x] < 30) continue;
+    const z = logit(W, S.map, [...S.ally, x], S.enemy, withRole);
+    let dz = 0; for (const y of S.enemy) dz += cross(W, x, y, withRole);
+    out.push({x, p: sig(z), gain: sig(z) - sig(zb), eff: sig(z) - sig(z - dz)}); }
+  out.sort((p, q) => q.p - p.p);
+  return out;
+}
+const bImg = x => ids[x] ? ICON(ids[x]) : "";
+const bName = x => ko[x] || x;
+const mapKo = m => (NK.maps||{})[m] || m;
+
+function render(){
+  const M = METRICS, f4 = v => v.toFixed(4), p1 = v => (v*100).toFixed(1) + "%";
+  const better = (a, b, lower) => (lower ? a < b : a > b) ? "pos" : "";
+  const rA = recs(A, false), rB = recs(B, true);
+  const rankA = new Map(rA.map((o, i) => [o.x, i]));
+  const list = (r, cls, other) => r.slice(0, 10).map((o, i) => {
+    let mv = ""; if (other) { const j = other.get(o.x); mv = j === undefined ? "" : j > i ? `<span class="moved pos">▲${j-i}</span>` : j < i ? `<span class="moved neg">▼${i-j}</span>` : ""; }
+    return `<div class="rec"><span class="rk">${i+1}</span><img src="${bImg(o.x)}" alt=""><div><div class="nm">${esc(bName(o.x))}${mv}</div>
+      <div class="small muted">${esc(ROLE[o.x] || "역할 미상")}${S.enemy.length ? ` · 상대 픽 상성 <span class="${Math.abs(o.eff) < .005 ? "" : o.eff > 0 ? "pos" : "neg"}">${o.eff >= 0 ? "+" : ""}${(o.eff*100).toFixed(1)}%p</span>` : ""}</div></div>
+      <div class="num"><div class="big ${cls}">${pct(o.p)}</div></div></div>`; }).join("");
+  // 역할 상성표 (B): 행이 열을 상대로 낼 때의 승률 변화(%p, 1:1 기준)
+  const heat = `<table class="heat"><tr><th>행 → 열 상대로</th>${ROLES.map(r => `<th>${r}</th>`).join("")}</tr>${ROLES.map(r1 => `<tr><th>${r1}</th>${ROLES.map(r2 => {
+      if (r1 === r2) return `<td class="muted">·</td>`; const q = pair(r1, r2); const v = (B["role|"+q.join(">")]||0) * (q[0] === r1 ? 1 : -1); const pp = (sig(v) - .5)*100;
+      const a = Math.min(1, Math.abs(pp)/3); const bg = pp > 0 ? `rgba(62,207,142,${a*.55})` : `rgba(240,86,106,${a*.55})`;
+      return `<td style="background:${bg}">${pp >= 0 ? "+" : ""}${pp.toFixed(1)}</td>`; }).join("")}</tr>`).join("")}</table>`;
+  const all = Object.keys(GAMES).filter(x => GAMES[x] >= 30).sort((a, b) => bName(a).localeCompare(bName(b), "ko"));
+  const q = S.q.trim();
+  const shown = all.filter(x => !q || bName(x).includes(q) || x.toLowerCase().includes(q.toLowerCase()));
+  const preset = (label, en) => `<button class="btn" data-preset='${JSON.stringify(en)}'>${label}</button>`;
+  document.getElementById("app").innerHTML = `
+  <div class="card"><h2>1. 예측력 비교 (최근 ${M.test.toLocaleString()}판으로 검증, 학습 ${(M.n - M.test).toLocaleString()}판)</h2>
+    <table><tr><th></th><th class="ta">A 지금 모델</th><th class="tb">B 계층형</th></tr>
+      <tr><td>검증 손실 (낮을수록 좋음, 동전 = 0.6931)</td><td class="${better(M.A.logloss, M.B.logloss, true)}">${f4(M.A.logloss)}</td><td class="${better(M.B.logloss, M.A.logloss, true)}">${f4(M.B.logloss)}</td></tr>
+      <tr><td>정확도</td><td>${p1(M.A.acc)}</td><td>${p1(M.B.acc)}</td></tr>
+      <tr><td>60% 넘게 확신한 경기 비율 / 그때 정확도</td><td>${p1(M.A.confShare)} / ${p1(M.A.confAcc)}</td><td>${p1(M.B.confShare)} / ${p1(M.B.confAcc)}</td></tr></table>
+    <div class="note" style="margin-top:8px">B의 역할 상성 세기(규제)는 검증으로 골랐어: λ=${M.roleLam}. ${M.roleUseful ? "B가 검증 손실이 더 낮아." : "<b>B가 A보다 낫지 않아.</b> 실제로 넣으면 자동으로 꺼지는 경우야."} 차이가 0.001 안쪽이면 사실상 같은 수준이야.</div></div>
+
+  <div class="card"><h2>2. 상황을 넣어 보고 추천 비교</h2>
+    <div class="row"><select id="map">${Object.entries(MAPS).sort((p, q) => q[1].games - p[1].games).map(([m, v]) => `<option value="${esc(m)}" ${m === S.map ? "selected" : ""}>${esc(mapKo(m))} (${MODE_KO[v.mode]||v.mode} · ${v.games}판)</option>`).join("")}</select>
+      <button class="btn" id="clear">상대·우리 픽 비우기</button></div>
+    <div class="row" style="margin-top:8px"><span class="small muted">빠른 예시 (상대 1픽):</span>
+      ${preset("상대 투척수(바리)", ["BARLEY"])}${preset("상대 탱커(불)", ["BULL"])}${preset("상대 저격수(파이퍼)", ["PIPER"])}${preset("상대 어쌔신(에드거)", ["EDGAR"])}${preset("상대 컨트롤러(앰버)", ["AMBER"])}</div>
+    <div style="margin-top:8px" class="small"><b class="neg">상대</b> <span class="picks">${S.enemy.map(x => `<span class="pk" data-rm="enemy:${x}"><img src="${bImg(x)}">${esc(bName(x))} ✕</span>`).join("") || '<span class="muted">없음</span>'}</span></div>
+    <div class="small"><b style="color:var(--a)">우리</b> <span class="picks">${S.ally.map(x => `<span class="pk" data-rm="ally:${x}"><img src="${bImg(x)}">${esc(bName(x))} ✕</span>`).join("") || '<span class="muted">없음</span>'}</span></div>
+    <div class="row"><span class="small muted">넣을 쪽:</span><button class="btn ${S.side==="enemy"?"on":""}" data-side="enemy">상대</button><button class="btn ${S.side==="ally"?"on":""}" data-side="ally">우리</button>
+      <input id="q" placeholder="브롤러 검색" value="${esc(S.q)}" style="flex:1;min-width:120px"></div>
+    <div class="picks" style="max-height:120px;overflow:auto">${shown.map(x => `<span class="pk" data-add="${x}"><img src="${bImg(x)}" loading="lazy">${esc(bName(x))}</span>`).join("")}</div>
+  </div>
+
+  <div class="two">
+    <div class="card"><h2 class="ta">A 지금 모델 — 추천 픽</h2>${list(rA, "ta")}</div>
+    <div class="card"><h2 class="tb">B 계층형 — 추천 픽 <span class="small muted">(▲▼ = A 대비 순위 변화)</span></h2>${list(rB, "tb", rankA)}</div>
+  </div>
+
+  <div class="card"><h2>3. B가 배운 역할 상성표</h2>
+    <div class="note">칸 숫자 = 행 역할이 열 역할 1명을 상대할 때 승률 변화(%p). 실제 추천에선 여기에 브롤러별 개별 보정이 더해져.</div>
+    <div style="overflow:auto;margin-top:8px">${heat}</div></div>
+  <div class="card note">보는 법: 상대 픽을 하나씩 넣어 보면서 두 목록의 <b>순위가 얼마나 바뀌는지</b>, 그리고 B가 <b>"투척이면 무조건 어쌔신"</b>처럼 한쪽으로 쏠리는지 봐 줘. 검증 숫자가 거의 같다면 판단 기준은 추천이 납득되는지야.</div>`;
+  bind();
+}
+function bind(){
+  const $ = id => document.getElementById(id);
+  $("map").onchange = e => { S.map = e.target.value; render(); };
+  $("clear").onclick = () => { S.ally = []; S.enemy = []; render(); };
+  $("q").oninput = e => { S.q = e.target.value; const p = e.target.selectionStart; render(); const n = $("q"); n.focus(); n.setSelectionRange(p, p); };
+  document.querySelectorAll("[data-side]").forEach(b => b.onclick = () => { S.side = b.dataset.side; render(); });
+  document.querySelectorAll("[data-add]").forEach(b => b.onclick = () => { const x = b.dataset.add, t = S[S.side];
+    if (S.ally.includes(x) || S.enemy.includes(x) || t.length >= 3) return; t.push(x); render(); });
+  document.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { const [g, x] = b.dataset.rm.split(":"); S[g] = S[g].filter(y => y !== x); render(); });
+  document.querySelectorAll("[data-preset]").forEach(b => b.onclick = () => { S.enemy = JSON.parse(b.dataset.preset); S.ally = []; render(); });
+}
+run().catch(e => { document.getElementById("app").innerHTML = `<div class="card">오류: ${esc(e.message)}</div>`; });
+</script>
+</body>
+</html>
