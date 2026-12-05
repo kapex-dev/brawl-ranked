@@ -130,6 +130,8 @@ def to_arrays(np, rows_feats):
 def fit(np, idx, val, y, l2vec, epochs=400, lr=0.05):
     """희소 로지스틱 회귀, Adam 전체배치."""
     d = len(l2vec)
+    on = l2vec < 1e9                      # 1e9 = 그 항목은 아예 끈다
+    l2 = np.where(on, l2vec, 0.0)
     w = np.zeros(d)
     m = np.zeros(d)
     v = np.zeros(d)
@@ -140,10 +142,12 @@ def fit(np, idx, val, y, l2vec, epochs=400, lr=0.05):
         p = 1.0 / (1.0 + np.exp(-z))
         g = np.zeros(d)
         np.add.at(g, idx, ((p - y)[:, None] * val))
-        g = g / n + l2vec * w / n
+        g = g / n + l2 * w / n
         m = b1 * m + (1 - b1) * g
         v = b2 * v + (1 - b2) * g * g
-        w -= lr * (m / (1 - b1 ** t)) / (np.sqrt(v / (1 - b2 ** t)) + eps)
+        step = lr * (1.0 - (t - 1) / epochs) + 1e-4   # 학습률을 0 근처까지 줄여서 흔들림 없이 수렴
+        w -= step * (m / (1 - b1 ** t)) / (np.sqrt(v / (1 - b2 ** t)) + eps)
+        w *= on
     return w
 
 
@@ -175,23 +179,45 @@ def train():
         print(f"경기가 너무 적어요 ({len(rows)}판). 학습 건너뜀.")
         return
 
-    # 1) 시간순 검증
+    # 1) 시간순 검증 + 규제 세기 자동 탐색
+    #    판수가 늘면 약한 규제가 이기고, 적으면 강한 규제(= 단순한 모델)가 이긴다.
     cut = int(len(rows) * 0.85)
     sp = Space()
     tr_f, tr_y = build(np, rows[:cut], sp, True)
     te_f, te_y = build(np, rows[cut:], sp, False)
-    l2 = np.array([L2[g] for g in sp.group])
-    w = fit(np, *to_arrays(np, tr_f), tr_y, l2)
-    val_metrics = evaluate(np, w, *to_arrays(np, te_f), te_y)
-    base_only = np.array([L2["base"] if g == "base" else 1e9 for g in sp.group])
-    w_base = fit(np, *to_arrays(np, tr_f), tr_y, base_only)
-    base_metrics = evaluate(np, w_base, *to_arrays(np, te_f), te_y)
+    tr_a, te_a = to_arrays(np, tr_f), to_arrays(np, te_f)
+    groups = np.array(sp.group)
 
-    # 2) 전체로 다시 학습
+    def l2_vec(lam):
+        return np.array([lam[g] for g in sp.group])
+
+    best = None
+    # 1단계: 브롤러 강함 세기
+    for b in (3, 10, 30, 100):
+        lam = {"base": b, "mode": 1e9, "map": 1e9, "vs": 1e9, "syn": 1e9}
+        w = fit(np, *tr_a, tr_y, l2_vec(lam), epochs=250)
+        met = evaluate(np, w, *te_a, te_y)
+        if best is None or met["logloss"] < best[1]["logloss"]:
+            best = (lam, met)
+    base_metrics = best[1]
+    # 2단계: 맵/모드 보정, 3단계: 카운터/시너지 (안 쓰는 게 낫다면 1e9 = 끔)
+    for keys, grid in ((("mode", "map"), (10, 30, 100, 300, 1000, 1e9)),
+                       (("vs", "syn"), (30, 100, 300, 1000, 3000, 1e9))):
+        cur = best
+        for k in grid:
+            lam = dict(cur[0])
+            for key in keys:
+                lam[key] = k * (2 if key == "map" else 1)
+            w = fit(np, *tr_a, tr_y, l2_vec(lam), epochs=250)
+            met = evaluate(np, w, *te_a, te_y)
+            if met["logloss"] < best[1]["logloss"]:
+                best = (lam, met)
+    chosen, val_metrics = best
+
+    # 2) 고른 세기로 전체 데이터 다시 학습
     sp = Space()
     all_f, all_y = build(np, rows, sp, True)
-    l2 = np.array([L2[g] for g in sp.group])
-    w = fit(np, *to_arrays(np, all_f), all_y, l2)
+    w = fit(np, *to_arrays(np, all_f), all_y, np.array([chosen[g] for g in sp.group]))
 
     model = {"base": {}, "mode": {}, "map": {}, "vs": {}, "syn": {}}
     for (group, key), i in sp.index.items():
@@ -221,7 +247,7 @@ def train():
         "filter": {"min_rank": MIN_RANK, "max_rank": MAX_RANK, "window_days": WINDOW_DAYS},
         "validation": {"model": val_metrics, "brawler_strength_only": base_metrics,
                        "coin_flip_logloss": 0.6931, "test_matches": len(te_y)},
-        "l2": L2,
+        "l2": {k: (None if v >= 1e9 else v) for k, v in chosen.items()},
         "how_to_use": "logit(A승) = Σ_A score − Σ_B score + Σ_{x∈A,y∈B} vs + Σ_A syn − Σ_B syn; "
                       "score = base[x]+mode[mode][x]+map[map][x]; vs['X>Y'] = −vs['Y>X'] (키는 이름순 하나만 저장)",
         "maps": maps,
@@ -231,7 +257,7 @@ def train():
     STORE.mkdir(parents=True, exist_ok=True)
     with open(MODEL_PATH, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
-    print(f"train: matches={len(rows)} val={val_metrics} base_only={base_metrics}")
+    print(f"train: matches={len(rows)} l2={chosen} val={val_metrics} base_only={base_metrics}")
 
 
 # ---------------------------------------------------------------- 추천
