@@ -1,0 +1,11 @@
+{"t":"20261129T104104.000Z","mode":"knockout","map":"Belle's Rock","map_id":15000368,"a":["GROM","BROCK","GUS"],"b":["MAX","DYNAMIKE","SIRIUS"],"ra":[10,10,13],"rb":[13,13,13],"w":1}
+{"t":"20261129T103955.000Z","mode":"knockout","map":"Belle's Rock","map_id":15000368,"a":["GROM","BROCK","GUS"],"b":["MAX","DYNAMIKE","SIRIUS"],"ra":[10,10,13],"rb":[13,13,13],"w":1}
+{"t":"20261129T103618.000Z","mode":"heist","map":"Safe Zone","map_id":15000019,"a":["NORI","BIBI","PENNY"],"b":["NORI","RICO","MANDY"],"ra":[10,10,12],"rb":[12,12,12],"w":1}
+{"t":"20261129T103406.000Z","mode":"hotZone","map":"Ring of Fire","map_id":15000300,"a":["BOLT","BARLEY","BO"],"b":["MINA","MICO","PENNY"],"ra":[9,9,12],"rb":[12,11,12],"w":1}
+{"t":"20261129T103112.000Z","mode":"gemGrab","map":"Undermine","map_id":15000011,"a":["BOLT","FANG","BO"],"b":["EMZ","MICO","BO"],"ra":[9,9,12],"rb":[12,12,12],"w":1}
+{"t":"20261129T102851.000Z","mode":"brawlBall","map":"Pinball Dreams","map_id":15000118,"a":["HANK","JACKY","RICO"],"b":["DYNAMIKE","JESSIE","GRIFF"],"ra":[9,9,12],"rb":[12,12,12],"w":1}
+{"t":"20261129T102657.000Z","mode":"heist","map":"Safe Zone","map_id":15000019,"a":["MICO","BROCK","GRIFF"],"b":["SQUEAK","8-BIT","BROCK"],"ra":[11,12,12],"rb":[8,8,12],"w":0}
+{"t":"20261129T102456.000Z","mode":"knockout","map":"Belle's Rock","map_id":15000368,"a":["MR. P","BOLT","BELLE"],"b":["BYRON","COLT","KAZE"],"ra":[8,9,8],"rb":[9,8,8],"w":1}
+{"t":"20261129T102223.000Z","mode":"knockout","map":"New Horizons","map_id":15000703,"a":["BYRON","BROCK","FRANK"],"b":["MANDY","EDGAR","BROCK"],"ra":[8,8,8],"rb":[7,8,8],"w":1}
+{"t":"20261129T101901.000Z","mode":"brawlBall","map":"Triple Dribble","map_id":15000025,"a":["SHADE","FRANK","JACKY"],"b":["EDGAR","FRANK","BERRY"],"ra":[8,8,8],"rb":[6,7,8],"w":1}
+{"t":"20261129T101720.000Z","mode":"knockout","map":"Flaring Phoenix","map_id":15000440,"a":["BONNIE","GRIFF","FRANK"],"b":["NORI","BROCK","AMBER"],"ra":[8,8,8],"rb":[8,7,8],"w":0}
