@@ -5,10 +5,11 @@ meta_collect.py — 밴픽 AI용 경쟁전 메타 데이터 수집기
 하는 일
   1. 플레이어 풀(시드 + 크롤링으로 늘어나는 태그)에서 이번 실행에 돌 사람을 고른다.
   2. 각자의 최근 전투 기록(최대 25판)을 받아 경쟁전(soloRanked/teamRanked) 3v3만 뽑는다.
-  3. 6명 태그 + 시간으로 중복을 지우고 data/matches/YYYY-MM-DD.jsonl 에 한 줄씩 쌓는다.
+  3. 6명 태그 + 시간으로 중복을 지우고 store/matches/YYYY-MM-DD.jsonl 에 한 줄씩 쌓는다.
      (원본 경기에는 양 팀 브롤러와 각자의 랭크 번호가 들어간다. 태그는 저장하지 않는다.)
   4. 최근 N일 경기 중 "6명 전원 랭크 16~21(전설 1 ~ 마스터 3)"만 골라
-     docs/meta.json 에 맵별 브롤러 승률 / 같은 팀 조합 / 상대 매치업 집계를 쓴다.
+     store/meta.json 에 맵별 브롤러 승률 / 같은 팀 조합 / 상대 매치업 집계를 쓴다.
+     (store/ = meta-data 브랜치. 워크플로가 체크아웃하고 덮어써서 푸시한다.)
 
 랭크 번호: 경쟁전 전투 기록의 brawler.trophies 칸에 트로피 대신 랭크 번호(1~22)가
 들어오는 것으로 보인다(우리 data.json에서 trophies 16 = LEGENDARY I). 확인용으로
@@ -33,10 +34,13 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+# 수집 데이터는 main이 아니라 별도 브랜치(meta-data)를 체크아웃한 폴더에 쌓는다.
+# 그 브랜치는 매번 커밋 1개짜리로 덮어써서 저장소 히스토리가 불어나지 않는다.
+STORE = Path(os.environ.get("META_STORE", ROOT / "store")).resolve()
 CONFIG_PATH = ROOT / "config.json"
-STATE_PATH = ROOT / "data" / "meta_state.json"
-MATCH_DIR = ROOT / "data" / "matches"
-META_PATH = ROOT / "docs" / "meta.json"
+STATE_PATH = STORE / "meta_state.json"
+MATCH_DIR = STORE / "matches"
+META_PATH = STORE / "meta.json"
 TRACKER_DATA = ROOT / "docs" / "data.json"
 
 DEFAULTS = {
@@ -45,10 +49,10 @@ DEFAULTS = {
     "max_rank": 21,            # 마스터 3
     "pool_min_rank": 14,       # 풀에 남길 최소 랭크 (조금 넓게 잡아 크롤링이 끊기지 않게)
     "pool_max_rank": 22,
-    "players_per_run": 500,
+    "players_per_run": 400,
     "workers": 8,
     "window_days": 14,         # 집계에 쓸 최근 일수
-    "keep_days": 60,           # 원본 경기 파일 보관 일수
+    "keep_days": 21,           # 원본 경기 파일 보관 일수
     "pool_cap": 20000,
     "min_pair_games": 3,       # 조합/매치업은 이 판수 이상만 meta.json에 기록
     "ranking_seeds": ["global", "KR"],
