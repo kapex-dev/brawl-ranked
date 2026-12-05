@@ -21,7 +21,7 @@
   .tabs{display:flex;gap:6px;padding:8px 14px 0}
   .tab{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px;cursor:pointer;color:var(--muted)}
   .tab.on{color:var(--text);border-color:var(--accent)}
-  main{padding:10px 14px 40px;max-width:760px;margin:0 auto}
+  main{padding:10px 14px 40px;max-width:1200px;margin:0 auto}
   .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px}
   .card h2{font-size:13px;margin:0 0 8px;color:var(--muted);font-weight:600;display:flex;align-items:center;gap:8px}
   .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -60,6 +60,24 @@
   .bcell img{width:46px;height:46px;border-radius:8px;background:var(--panel2)}
   .bcell span{font-size:10px;text-align:center;line-height:1.15;margin-top:2px;max-width:56px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .bcell.taken{opacity:.25;pointer-events:none}
+  .dlayout{display:grid;grid-template-columns:minmax(300px,400px) 1fr;gap:10px;align-items:start}
+  .dlayout>div{min-width:0}
+  @media (max-width:700px){.dlayout{grid-template-columns:1fr}}
+  .secs{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px}
+  .sec .sh{font-weight:700;margin:2px 0 6px}
+  .sec.dim{opacity:.72}
+  .rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:6px}
+  .tile{position:relative;border:1px solid var(--line);border-radius:10px;padding:6px 4px 5px;text-align:center;cursor:pointer;min-width:0}
+  .tile.pick{border-color:rgba(80,200,120,.35)}
+  .tile.ban{border-color:rgba(230,90,90,.35)}
+  .tile img{width:40px;height:40px;border-radius:8px;display:block;margin:0 auto 3px}
+  .tile .rk{position:absolute;top:3px;left:5px;font-size:10px;font-weight:700;color:var(--muted)}
+  .tile .nm{font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tile .big{font-weight:700;font-size:14px;line-height:1.2}
+  .tile .small{font-size:10px}
+  body.compact .tile img{width:32px;height:32px}
+  body.compact .rgrid{grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:4px}
+  body.compact .secs{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
   .rec{display:flex;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid var(--line);cursor:pointer}
   .rec:last-child{border-bottom:0}
   .rec img{width:36px;height:36px;border-radius:8px}
@@ -229,7 +247,7 @@ function recommend(){
     bans.push({x, p: winProb(S.map, ally, [...enemy, x])});
   }
   bans.sort((a,b) => a.p - b.p);
-  return {base, picks: picks.slice(0, 10), bans: bans.slice(0, 8)};
+  return {base, picks: picks.slice(0, 12), bans: bans.slice(0, 12)};
 }
 
 // ------------------------------------------------------------ 화면
@@ -303,7 +321,7 @@ function renderDraft(){
   const am = S.meta[S.active.group][S.active.i];
   const cbar = (am && am.cands && am.cands.length && !S.manual[S.active.group][S.active.i]) ?
     `<div class="cands"><span>이 칸 맞아?</span>${am.cands.slice(0,4).map(n => `<div class="cand" data-cand="${n}"><img src="${bImg(n)}" alt=""><span>${esc(bName(n))}</span></div>`).join("")}<span class="muted small">아니면 아래 목록에서 골라 줘 (다음부턴 기억해)</span></div>` : "";
-  return `
+  return `<div class="dlayout"><div>
   <div class="card">
     ${autoBar()}
     <h2>밴</h2>
@@ -321,15 +339,15 @@ function renderDraft(){
       <span class="hint">칸을 누르고 아래에서 브롤러를 골라. 다음 빈칸으로 자동 이동해.</span></div>
   </div>
 
-  ${renderRecs(r, ally, enemy, perLabel)}
-
   <div class="card">
     <input type="search" id="bq" placeholder="브롤러 검색 (한글/영어)" value="${esc(S.q)}">
     <div class="grid">${shown.map(x => `<div class="bcell ${taken.has(x)?"taken":""}" data-b="${x}">
       <img src="${bImg(x)}" alt="" loading="lazy"><span>${esc(bName(x))}</span></div>`).join("")}</div>
   </div>
   <div class="hint">전설 1~마스터 3 경기 ${M.matches.toLocaleString()}판으로 학습. 검증 정확도 ${(M.validation.model.accuracy*100).toFixed(1)}%
-   (모델이 60% 넘게 확신한 경기는 ${(M.validation.model.confident_accuracy*100).toFixed(1)}% 적중). 실력 차이가 더 크게 작용하니 참고용으로 써.</div>`;
+   (모델이 60% 넘게 확신한 경기는 ${(M.validation.model.confident_accuracy*100).toFixed(1)}% 적중). 실력 차이가 더 크게 작용하니 참고용으로 써.</div>
+  </div>
+  <div>${renderRecs(r, ally, enemy, perLabel)}</div></div>`;
 }
 
 // ------------------------------------------------------------ 지금 차례 / 추천 이유
@@ -374,40 +392,27 @@ function reasonsFor(x, mine, theirs, forEnemy){
 }
 function renderRecs(r, ally, enemy, perLabel){
   const t = turnInfo();
-  const pickList = () => r.picks.slice(0, 6).map((o, i) => `<div class="rec" data-pick="${o.x}">
-      <div class="rank">${i+1}</div><img src="${bImg(o.x)}" alt="">
-      <div style="min-width:0"><div class="nm">${esc(bName(o.x))}</div>
-        <div class="why">${reasonsFor(o.x, ally, enemy)}</div>${perLabel(o.per)}</div>
-      <div class="num"><div class="big">${pct(o.p)}</div>
-        <div class="small ${o.gain>=0?"pos":"neg"}">${o.gain>=0?"+":""}${(o.gain*100).toFixed(1)}%p</div>
-        ${enemy.length < 3 ? `<div class="small muted">최악 ${pct(o.reply)}</div>` : ""}</div></div>`).join("");
-  const threatList = (label) => r.bans.slice(0, 6).map((o, i) => `<div class="rec" data-ban="${o.x}">
-      <div class="rank">${i+1}</div><img src="${bImg(o.x)}" alt="">
-      <div style="min-width:0"><div class="nm">${esc(bName(o.x))}</div>
-        <div class="why">${reasonsFor(o.x, enemy, ally, true)}</div></div>
-      <div class="num"><div class="small muted">${label}</div><div class="big neg">${pct(o.p)}</div>
-        <div class="small neg">${((o.p - r.base)*100).toFixed(1)}%p</div></div></div>`).join("");
-
-  let head, body, foot;
-  if (t.phase === "done") {
-    head = `✅ 픽 완료`; body = `<div class="muted">예상 승률 <b style="color:var(--text)">${pct(r.base)}</b>. 이제 실력으로 이기자.</div>`; foot = "";
-  } else if (t.phase === "ban") {
-    head = `🚫 밴 단계 — 이 브롤러들을 밴해`;
-    body = threatList("상대가 쓰면 우리");
-    foot = `상대가 가져갔을 때 우리 승률이 가장 많이 떨어지는 순서야. 탭하면 밴 칸에 넣어.`;
-  } else if (t.next === "enemy") {
-    head = `⏳ 상대 픽 차례 — 이걸 고르면 위험해`;
-    body = threatList("상대가 고르면 우리");
-    foot = `상대가 뭘 고를지 대비용이야. 우리 차례가 되면 추천 픽으로 바뀌어.`;
-  } else {
-    const nth = t.k !== undefined ? ` (${t.k+1}번째 픽)` : "";
-    head = t.next === "ally" ? `👉 우리 픽 차례${nth} — 이걸 골라` : `👉 우리가 고를 브롤러 추천`;
-    body = ally.length >= 3 ? `<div class="muted small">우리 팀 픽 완료</div>` : pickList();
-    foot = `큰 숫자 = 이걸 고르면 예상 승률, 초록 숫자 = 지금보다 오르는 정도, 최악 = 상대가 가장 아픈 카운터로 받아쳤을 때. 탭하면 우리 팀에 넣어.`;
-  }
-  const other = (t.phase === "pick" && t.next !== "enemy") ? `<details class="more"><summary>상대가 고르면 위험한 브롤러 보기</summary>${threatList("상대가 고르면 우리")}</details>`
-              : (t.phase !== "done" ? `<details class="more"><summary>우리 추천 픽 보기</summary>${ally.length >= 3 ? "" : pickList()}</details>` : "");
-  return `<div class="card recs"><div class="turn">${head}</div>${body}<div class="hint">${foot}</div>${other}</div>`;
+  const N = 12;
+  const tile = (o, i, kind) => {
+    const d = kind === "pick" ? o.gain : (o.p - r.base);
+    return `<div class="tile ${kind}" data-${kind}="${o.x}">
+      <span class="rk">${i+1}</span><img src="${bImg(o.x)}" alt="">
+      <div class="nm">${esc(bName(o.x))}</div>
+      <div class="big ${kind==="ban"?"neg":""}">${pct(o.p)}</div>
+      <div class="small ${d>=0?"pos":"neg"}">${d>=0?"+":""}${(d*100).toFixed(1)}%p</div></div>`;
+  };
+  const picks = ally.length >= 3 ? `<div class="muted small">우리 팀 픽 완료</div>`
+    : `<div class="rgrid">${r.picks.slice(0, N).map((o,i) => tile(o, i, "pick")).join("")}</div>`;
+  const bans = `<div class="rgrid">${r.bans.slice(0, N).map((o,i) => tile(o, i, "ban")).join("")}</div>`;
+  if (t.phase === "done")
+    return `<div class="card recs"><div class="turn">✅ 픽 완료</div><div class="muted">예상 승률 <b style="color:var(--text)">${pct(r.base)}</b></div></div>`;
+  let head, banFirst;
+  if (t.phase === "ban") { head = `🚫 밴 단계`; banFirst = true; }
+  else if (t.next === "enemy") { head = `⏳ 상대 픽 차례`; banFirst = true; }
+  else { head = `👉 우리 픽 차례${t.k !== undefined ? ` (${t.k+1}번째)` : ""}`; banFirst = false; }
+  const secP = `<div class="sec ${banFirst?"dim":"on"}"><div class="sh">추천 픽 <span class="small muted">고르면 승률 · 변화</span></div>${picks}</div>`;
+  const secB = `<div class="sec ${banFirst?"on":"dim"}"><div class="sh">${t.phase==="ban"?"추천 밴":"위험 브롤러"} <span class="small muted">상대가 가지면 우리 승률</span></div>${bans}</div>`;
+  return `<div class="card recs"><div class="turn">${head}</div><div class="secs">${banFirst ? secB + secP : secP + secB}</div></div>`;
 }
 
 function renderMeta(){
