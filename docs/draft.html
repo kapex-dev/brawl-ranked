@@ -163,7 +163,11 @@ function score(x, mode, map){
 function vs(x, y){
   if (x === y) return 0;
   const p = pair(x,y), c = M.vs[p[0]+">"+p[1]] || 0;
-  return p[0] === x ? c : -c;
+  let v = p[0] === x ? c : -c;
+  // 계층형: 역할 상성(기본값) + 개별 보정
+  const R = M.roles || {}, rx = R[x], ry = R[y];
+  if (M.role && rx && ry && rx !== ry) { const q = pair(rx, ry), r = M.role[q[0]+">"+q[1]] || 0; v += q[0] === rx ? r : -r; }
+  return v;
 }
 function syn(x, y){ const p = pair(x,y); return M.syn[p[0]+"+"+p[1]] || 0; }
 function winProb(map, a, b){
