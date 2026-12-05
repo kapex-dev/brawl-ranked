@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>밴픽 추천</title>
+<meta name="theme-color" content="#0f1117">
+<style>
+  :root{
+    --bg:#0f1117; --panel:#171a23; --panel2:#1e2230; --line:#2a2f40;
+    --text:#e8eaf0; --muted:#8b91a5; --win:#3ecf8e; --lose:#f0566a; --draw:#7aa2f7;
+    --accent:#f5b83d; --ally:#3b82f6; --enemy:#ef4444;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 "Pretendard","Malgun Gothic",system-ui,sans-serif}
+  button{font:inherit;color:inherit}
+  header{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+  header h1{font-size:16px;margin:0;white-space:nowrap}
+  header .info{color:var(--muted);font-size:11px;margin-left:auto;text-align:right}
+  header a{color:var(--muted);font-size:12px;text-decoration:none;border:1px solid var(--line);padding:3px 8px;border-radius:6px}
+  .tabs{display:flex;gap:6px;padding:8px 14px 0}
+  .tab{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px;cursor:pointer;color:var(--muted)}
+  .tab.on{color:var(--text);border-color:var(--accent)}
+  main{padding:10px 14px 40px;max-width:760px;margin:0 auto}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px}
+  .card h2{font-size:13px;margin:0 0 8px;color:var(--muted);font-weight:600;display:flex;align-items:center;gap:8px}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  input[type=search]{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:8px 10px;font:inherit}
+  .chip{background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:4px 10px;cursor:pointer;font-size:12px}
+  .chip.on{border-color:var(--accent);color:var(--accent)}
+  .mapsel{display:flex;align-items:center;gap:10px;cursor:pointer}
+  .mapsel img{width:56px;height:56px;object-fit:cover;border-radius:8px;background:var(--panel2)}
+  .mapsel .nm{font-weight:700;font-size:15px}
+  .muted{color:var(--muted)}
+  .small{font-size:11px}
+  .maplist{max-height:300px;overflow:auto;margin-top:8px;display:none}
+  .maplist.open{display:block}
+  .mapitem{display:flex;align-items:center;gap:8px;padding:6px;border-radius:8px;cursor:pointer}
+  .mapitem:hover,.mapitem:active{background:var(--panel2)}
+  .mapitem img{width:34px;height:34px;object-fit:cover;border-radius:6px}
+  .slots{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .slots.bans{grid-template-columns:repeat(6,1fr)}
+  .slot{position:relative;aspect-ratio:1;border:2px dashed var(--line);border-radius:10px;display:flex;align-items:center;justify-content:center;cursor:pointer;background:var(--panel2);overflow:hidden;font-size:11px;color:var(--muted)}
+  .slot img{width:100%;height:100%;object-fit:cover}
+  .slot.filled{border-style:solid}
+  .slot.active{border-color:var(--accent);box-shadow:0 0 0 2px rgba(245,184,61,.25)}
+  .slot.ally.filled{border-color:var(--ally)}
+  .slot.enemy.filled{border-color:var(--enemy)}
+  .slot.ban.filled img{filter:grayscale(1) brightness(.6)}
+  .slot .x{position:absolute;top:2px;right:2px;background:rgba(0,0,0,.65);border-radius:50%;width:18px;height:18px;font-size:12px;line-height:18px;text-align:center;color:#fff}
+  .slot .lbl{position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,.6);font-size:10px;color:#fff;text-align:center;white-space:nowrap;overflow:hidden}
+  .teamlbl{font-size:12px;font-weight:700;margin:8px 0 4px}
+  .teamlbl.ally{color:var(--ally)} .teamlbl.enemy{color:var(--enemy)}
+  .bar{height:10px;border-radius:5px;background:var(--enemy);overflow:hidden;margin-top:6px}
+  .bar>div{height:100%;background:var(--ally);transition:width .25s}
+  .winrow{display:flex;justify-content:space-between;font-weight:700}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:6px;max-height:280px;overflow:auto;margin-top:8px}
+  .bcell{display:flex;flex-direction:column;align-items:center;cursor:pointer;border-radius:8px;padding:3px;border:1px solid transparent}
+  .bcell:active{background:var(--panel2)}
+  .bcell img{width:46px;height:46px;border-radius:8px;background:var(--panel2)}
+  .bcell span{font-size:10px;text-align:center;line-height:1.15;margin-top:2px;max-width:56px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .bcell.taken{opacity:.25;pointer-events:none}
+  .rec{display:flex;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+  .rec:last-child{border-bottom:0}
+  .rec img{width:36px;height:36px;border-radius:8px}
+  .rec .nm{font-weight:600}
+  .rec .num{margin-left:auto;text-align:right;white-space:nowrap}
+  .rec .big{font-weight:700;font-size:15px}
+  .pos{color:var(--win)} .neg{color:var(--lose)}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media (max-width:520px){.two{grid-template-columns:1fr}}
+  .btn{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer;font-size:12px}
+  .hint{font-size:11px;color:var(--muted);margin-top:6px}
+  .warn{font-size:11px;color:var(--accent)}
+  body.compact header{padding:6px 10px}
+  body.compact main{padding:6px 8px 30px}
+  body.compact .tabs{padding:6px 8px 0}
+  body.compact .card{padding:8px;margin-bottom:8px}
+  body.compact .grid{grid-template-columns:repeat(auto-fill,minmax(46px,1fr));max-height:200px}
+  body.compact .bcell img{width:40px;height:40px}
+  body.compact .slots.bans{gap:4px}
+  table.meta{width:100%;border-collapse:collapse;font-size:12px}
+  table.meta td{padding:4px;border-bottom:1px solid var(--line)}
+  table.meta img{width:26px;height:26px;border-radius:6px;vertical-align:middle;margin-right:4px}
+  .loading{padding:40px;text-align:center;color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+  <h1>⚔️ 밴픽 추천</h1>
+  <a href="./" id="backlink">전적</a>
+  <div class="info" id="info">불러오는 중…</div>
+</header>
+<div class="tabs">
+  <button class="tab on" data-tab="draft">밴픽</button>
+  <button class="tab" data-tab="meta">맵 메타</button>
+</div>
+<main id="app"><div class="loading">모델 불러오는 중…</div></main>
+
+<script>
+"use strict";
+const MODEL_URL = "https://raw.githubusercontent.com/kapex-dev/brawl-ranked/meta-data/model.json";
+const META_URL  = "https://raw.githubusercontent.com/kapex-dev/brawl-ranked/meta-data/meta.json";
+const ICON = id => `https://cdn.brawlify.com/brawlers/borderless/${id}.png`;
+const MAPIMG = id => `https://cdn.brawlify.com/maps/regular/${id}.png`;
+const MODE_KO = {gemGrab:"젬 그랩",brawlBall:"브롤 볼",heist:"하이스트",bounty:"바운티",hotZone:"핫 존",knockout:"녹아웃"};
+const PEOPLE = [["", "없음"], ["#2GVCURJVU0","나"], ["#2PV2RV29CC","마두리"], ["#JGPCGC","영진"]];
+const params = new URLSearchParams(location.search);
+if (params.get("compact")) document.body.classList.add("compact");
+if (params.get("app")) document.getElementById("backlink").style.display = "none";
+
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem("draft:"+k); return v===null? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem("draft:"+k, JSON.stringify(v)); }catch(e){} }
+};
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pct = p => (p*100).toFixed(1) + "%";
+
+let M, NK, D, META = null;
+let ids = {}, ko = {};
+const S = {
+  tab: "draft",
+  map: store.get("map", null),
+  person: store.get("person", ""),
+  bans: [null,null,null,null,null,null],
+  ally: [null,null,null],
+  enemy: [null,null,null],
+  active: {group:"ban", i:0},
+  q: "", mapOpen: false, mapQ: "",
+};
+
+// ------------------------------------------------------------ 모델 (draft_model.py와 같은 계산)
+const pair = (x,y) => x < y ? [x,y] : [y,x];
+function score(x, mode, map){
+  return (M.base[x]||0) + ((M.mode[mode]||{})[x]||0) + ((M.map[map]||{})[x]||0);
+}
+function vs(x, y){
+  if (x === y) return 0;
+  const p = pair(x,y), c = M.vs[p[0]+">"+p[1]] || 0;
+  return p[0] === x ? c : -c;
+}
+function syn(x, y){ const p = pair(x,y); return M.syn[p[0]+"+"+p[1]] || 0; }
+function winProb(map, a, b){
+  const mode = (M.maps[map]||{}).mode;
+  let z = 0;
+  for (const x of a) z += score(x, mode, map);
+  for (const y of b) z -= score(y, mode, map);
+  for (const x of a) for (const y of b) z += vs(x, y);
+  for (let i=0;i<a.length;i++) for (let j=i+1;j<a.length;j++) z += syn(a[i],a[j]);
+  for (let i=0;i<b.length;i++) for (let j=i+1;j<b.length;j++) z -= syn(b[i],b[j]);
+  return 1/(1+Math.exp(-z));
+}
+function pool(taken){ return Object.keys(M.games).filter(x => !taken.has(x) && M.games[x] >= 30); }
+
+// ------------------------------------------------------------ 개인 전적
+let PERSONAL = {};
+function buildPersonal(){
+  PERSONAL = {};
+  for (const b of (D.battles||[])){
+    if (b.result !== "victory" && b.result !== "defeat") continue;
+    const p = (PERSONAL[b.player_tag] ||= {all:{}, map:{}});
+    const w = b.result === "victory" ? 1 : 0;
+    const a = (p.all[b.brawler] ||= [0,0]); a[0]++; a[1]+=w;
+    const mm = ((p.map[b.map] ||= {})[b.brawler] ||= [0,0]); mm[0]++; mm[1]+=w;
+  }
+}
+function personal(x){
+  if (!S.person || !PERSONAL[S.person]) return null;
+  const p = PERSONAL[S.person];
+  return {all: p.all[x] || [0,0], map: (p.map[S.map]||{})[x] || [0,0]};
+}
+function shrunkWr(gw, k=8){ return (gw[1] + 0.5*k) / (gw[0] + k); }
+
+// ------------------------------------------------------------ 추천
+function recommend(){
+  const ally = S.ally.filter(Boolean), enemy = S.enemy.filter(Boolean);
+  const taken = new Set([...ally, ...enemy, ...S.bans.filter(Boolean)]);
+  const base = winProb(S.map, ally, enemy);
+  const cand = pool(taken);
+  const picks = [];
+  if (ally.length < 3){
+    for (const x of cand){
+      const p = winProb(S.map, [...ally, x], enemy);
+      let reply = p;
+      if (enemy.length < 3){
+        reply = 1;
+        for (const y of cand){ if (y === x) continue;
+          const q = winProb(S.map, [...ally, x], [...enemy, y]); if (q < reply) reply = q; }
+      }
+      const per = personal(x);
+      let rank = 0.5*p + 0.5*reply;
+      if (per) rank += 0.25*(shrunkWr(per.all) - 0.5);
+      picks.push({x, p, reply, gain: p - base, per, rank});
+    }
+    picks.sort((a,b) => b.rank - a.rank);
+  }
+  const bans = [];
+  for (const x of cand){
+    bans.push({x, p: winProb(S.map, ally, [...enemy, x])});
+  }
+  bans.sort((a,b) => a.p - b.p);
+  return {base, picks: picks.slice(0, 10), bans: bans.slice(0, 8)};
+}
+
+// ------------------------------------------------------------ 화면
+function bImg(x){ return ids[x] ? ICON(ids[x]) : ""; }
+function bName(x){ return ko[x] || x; }
+function sortedMaps(){
+  return Object.entries(M.maps).sort((a,b) => b[1].games - a[1].games).map(([k,v]) => ({name:k, ...v}));
+}
+function mapKo(m){ return (NK.maps||{})[m] || m; }
+function mapImg(m){ const id = (NK.map_ids||{})[m]; return id ? MAPIMG(id) : ""; }
+
+function render(){
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("on", t.dataset.tab === S.tab));
+  const app = document.getElementById("app");
+  app.innerHTML = renderMapCard() + (S.tab === "draft" ? renderDraft() : renderMeta());
+  bind();
+}
+
+function renderMapCard(){
+  const maps = sortedMaps();
+  const q = S.mapQ.trim().toLowerCase();
+  const list = maps.filter(m => !q || m.name.toLowerCase().includes(q) || mapKo(m.name).includes(q) || (MODE_KO[m.mode]||"").includes(q));
+  const cur = S.map;
+  return `<div class="card">
+    <div class="mapsel" id="mapsel">
+      ${cur ? `<img src="${mapImg(cur)}" alt="" onerror="this.style.visibility='hidden'">` : ""}
+      <div><div class="nm">${cur ? esc(mapKo(cur)) : "맵을 골라 줘"}</div>
+      <div class="muted small">${cur ? esc(MODE_KO[M.maps[cur].mode]||M.maps[cur].mode) + " · 표본 " + M.maps[cur].games + "판" : "탭해서 맵 선택"}</div></div>
+      <div style="margin-left:auto" class="muted">${S.mapOpen ? "▲" : "▼"}</div>
+    </div>
+    <div class="maplist ${S.mapOpen ? "open" : ""}">
+      <input type="search" id="mapq" placeholder="맵 이름이나 모드 검색" value="${esc(S.mapQ)}">
+      ${list.map(m => `<div class="mapitem" data-map="${esc(m.name)}">
+        <img src="${mapImg(m.name)}" alt="" onerror="this.style.visibility='hidden'">
+        <div><div>${esc(mapKo(m.name))}</div><div class="muted small">${esc(MODE_KO[m.mode]||m.mode)} · ${m.games}판</div></div></div>`).join("")}
+    </div>
+    <div class="row" style="margin-top:8px">
+      <span class="muted small">픽하는 사람</span>
+      ${PEOPLE.map(([t,n]) => `<span class="chip ${S.person===t?"on":""}" data-person="${t}">${n}</span>`).join("")}
+    </div>
+  </div>`;
+}
+
+function slotHtml(group, i, x){
+  const act = S.active.group === group && S.active.i === i;
+  const cls = group === "bans" ? "ban" : group;
+  if (!x) return `<div class="slot ${cls} ${act?"active":""}" data-g="${group}" data-i="${i}">${group==="bans"?"밴":"+"}</div>`;
+  return `<div class="slot ${cls} filled ${act?"active":""}" data-g="${group}" data-i="${i}">
+    <img src="${bImg(x)}" alt=""><span class="x" data-clear="${group}:${i}">×</span>
+    <span class="lbl">${esc(bName(x))}</span></div>`;
+}
+
+function renderDraft(){
+  if (!S.map) return `<div class="card muted">먼저 맵을 골라 줘.</div>`;
+  const r = recommend();
+  const ally = S.ally.filter(Boolean), enemy = S.enemy.filter(Boolean);
+  const taken = new Set([...ally, ...enemy, ...S.bans.filter(Boolean)]);
+  const q = S.q.trim().toLowerCase();
+  const all = Object.keys(M.games).sort((a,b) => bName(a).localeCompare(bName(b), "ko"));
+  const shown = all.filter(x => !q || bName(x).includes(q) || x.toLowerCase().includes(q));
+  const perLabel = per => {
+    if (!per) return "";
+    const a = per.all;
+    return a[0] ? `<div class="small muted">내 전적 ${a[0]}판 ${Math.round(a[1]/a[0]*100)}%</div>` : `<div class="small muted">내 전적 없음</div>`;
+  };
+  return `
+  <div class="card">
+    <h2>밴</h2>
+    <div class="slots bans">${S.bans.map((x,i) => slotHtml("bans", i, x)).join("")}</div>
+    <div class="teamlbl ally">우리 팀</div>
+    <div class="slots">${S.ally.map((x,i) => slotHtml("ally", i, x)).join("")}</div>
+    <div class="teamlbl enemy">상대 팀</div>
+    <div class="slots">${S.enemy.map((x,i) => slotHtml("enemy", i, x)).join("")}</div>
+    <div style="margin-top:10px">
+      <div class="winrow"><span style="color:var(--ally)">우리 ${pct(r.base)}</span><span style="color:var(--enemy)">${pct(1-r.base)} 상대</span></div>
+      <div class="bar"><div style="width:${(r.base*100).toFixed(1)}%"></div></div>
+    </div>
+    <div class="row" style="margin-top:8px"><button class="btn" id="reset">초기화</button>
+      <span class="hint">칸을 누르고 아래에서 브롤러를 골라. 다음 빈칸으로 자동 이동해.</span></div>
+  </div>
+
+  <div class="card">
+    <input type="search" id="bq" placeholder="브롤러 검색 (한글/영어)" value="${esc(S.q)}">
+    <div class="grid">${shown.map(x => `<div class="bcell ${taken.has(x)?"taken":""}" data-b="${x}">
+      <img src="${bImg(x)}" alt="" loading="lazy"><span>${esc(bName(x))}</span></div>`).join("")}</div>
+  </div>
+
+  <div class="two">
+    <div class="card">
+      <h2>추천 픽 <span class="small">(탭하면 우리 팀에 넣기)</span></h2>
+      ${ally.length >= 3 ? `<div class="muted small">우리 팀 픽 완료</div>` :
+        r.picks.map(o => `<div class="rec" data-pick="${o.x}">
+          <img src="${bImg(o.x)}" alt=""><div><div class="nm">${esc(bName(o.x))}</div>${perLabel(o.per)}</div>
+          <div class="num"><div class="big">${pct(o.p)}</div>
+          <div class="small muted">${enemy.length<3 ? "받아치면 "+pct(o.reply) : ""} <span class="${o.gain>=0?"pos":"neg"}">${o.gain>=0?"+":""}${(o.gain*100).toFixed(1)}</span></div></div></div>`).join("")}
+    </div>
+    <div class="card">
+      <h2>추천 밴 <span class="small">(상대가 가져가면 위험한 순)</span></h2>
+      ${r.bans.map(o => `<div class="rec" data-ban="${o.x}">
+        <img src="${bImg(o.x)}" alt=""><div class="nm">${esc(bName(o.x))}</div>
+        <div class="num"><div class="small muted">상대가 뽑으면</div><div class="big neg">우리 ${pct(o.p)}</div></div></div>`).join("")}
+    </div>
+  </div>
+  <div class="hint">전설 1~마스터 3 경기 ${M.matches.toLocaleString()}판으로 학습. 검증 정확도 ${(M.validation.model.accuracy*100).toFixed(1)}%
+   (모델이 60% 넘게 확신한 경기는 ${(M.validation.model.confident_accuracy*100).toFixed(1)}% 적중). 실력 차이가 더 크게 작용하니 참고용으로 써.</div>`;
+}
+
+function renderMeta(){
+  if (!S.map) return `<div class="card muted">맵을 골라 줘.</div>`;
+  const mode = M.maps[S.map].mode;
+  const xs = Object.keys(M.games).filter(x => M.games[x] >= 30)
+    .map(x => ({x, s: score(x, mode, S.map), p: 1/(1+Math.exp(-score(x, mode, S.map)))}))
+    .sort((a,b) => b.s - a.s);
+  const mm = META && META.maps ? META.maps[S.map] : null;
+  const raw = mm ? mm.brawlers : {};
+  const top = xs.slice(0, 15), bottom = xs.slice(-5).reverse();
+  const row = o => { const r = raw[o.x];
+    return `<tr><td><img src="${bImg(o.x)}" alt="">${esc(bName(o.x))}</td>
+      <td class="${o.s>=0?"pos":"neg"}">${o.s>=0?"+":""}${o.s.toFixed(2)}</td>
+      <td class="muted">${r ? `${Math.round(r[1]/r[0]*100)}% (${r[0]}판)` : "-"}</td></tr>`; };
+  let duos = "";
+  if (mm){
+    const list = Object.entries(mm.allies).filter(([k,v]) => v[0] >= 15)
+      .map(([k,v]) => ({k, g:v[0], wr:(v[1]+5)/(v[0]+10)})).sort((a,b) => b.wr - a.wr).slice(0, 8);
+    duos = list.map(o => { const [a,b] = o.k.split("+");
+      return `<tr><td><img src="${bImg(a)}" alt=""><img src="${bImg(b)}" alt="">${esc(bName(a))} + ${esc(bName(b))}</td>
+        <td class="pos">${Math.round(o.wr*100)}%</td><td class="muted">${o.g}판</td></tr>`; }).join("");
+  }
+  return `<div class="card"><h2>이 맵에서 강한 브롤러 <span class="small">(모델 점수 · 실제 승률)</span></h2>
+    <table class="meta">${top.map(row).join("")}</table></div>
+  <div class="card"><h2>이 맵에서 약한 브롤러</h2><table class="meta">${bottom.map(row).join("")}</table></div>
+  <div class="card"><h2>좋은 2인 조합</h2>
+    ${META ? (duos ? `<table class="meta">${duos}</table>` : `<div class="muted small">아직 표본이 적어.</div>`) : `<div class="muted small">불러오는 중…</div>`}</div>`;
+}
+
+function nextEmpty(){
+  const order = [["bans",6],["ally",3],["enemy",3]];
+  const startG = order.findIndex(o => o[0] === S.active.group);
+  for (let k=0;k<order.length;k++){
+    const [g,n] = order[(startG+k)%order.length];
+    const arr = S[g];
+    for (let i=(k===0?S.active.i:0); i<n; i++) if (!arr[i]) { S.active = {group:g, i}; return; }
+  }
+}
+function place(x){
+  const arr = S[S.active.group];
+  arr[S.active.i] = x;
+  nextEmpty();
+  S.q = "";
+  render();
+}
+
+function bind(){
+  const $ = id => document.getElementById(id);
+  $("mapsel").onclick = () => { S.mapOpen = !S.mapOpen; render(); if (S.mapOpen) $("mapq")?.focus(); };
+  const mq = $("mapq");
+  if (mq) mq.oninput = e => { S.mapQ = e.target.value; const pos = e.target.selectionStart; render(); const n=$("mapq"); n.focus(); n.setSelectionRange(pos,pos); };
+  document.querySelectorAll("[data-map]").forEach(el => el.onclick = () => {
+    S.map = el.dataset.map; store.set("map", S.map); S.mapOpen = false; S.mapQ = ""; render(); });
+  document.querySelectorAll("[data-person]").forEach(el => el.onclick = () => {
+    S.person = el.dataset.person; store.set("person", S.person); render(); });
+  document.querySelectorAll(".slot").forEach(el => el.onclick = e => {
+    const c = e.target.dataset.clear;
+    if (c){ const [g,i] = c.split(":"); S[g][+i] = null; S.active = {group:g, i:+i}; render(); return; }
+    S.active = {group: el.dataset.g, i: +el.dataset.i}; render(); });
+  document.querySelectorAll("[data-b]").forEach(el => el.onclick = () => place(el.dataset.b));
+  document.querySelectorAll("[data-pick]").forEach(el => el.onclick = () => {
+    const i = S.ally.indexOf(null); if (i < 0) return; S.ally[i] = el.dataset.pick; nextEmpty(); render(); });
+  document.querySelectorAll("[data-ban]").forEach(el => el.onclick = () => {
+    const i = S.bans.indexOf(null); if (i < 0) return; S.bans[i] = el.dataset.ban; nextEmpty(); render(); });
+  const bq = $("bq");
+  if (bq) bq.oninput = e => { S.q = e.target.value; const pos = e.target.selectionStart; render(); const n=$("bq"); n.focus(); n.setSelectionRange(pos,pos); };
+  const rs = $("reset");
+  if (rs) rs.onclick = () => { S.bans = Array(6).fill(null); S.ally = [null,null,null]; S.enemy = [null,null,null]; S.active = {group:"bans", i:0}; render(); };
+}
+
+document.querySelectorAll(".tab").forEach(t => t.onclick = () => {
+  S.tab = t.dataset.tab; render();
+  if (S.tab === "meta" && !META) fetch(META_URL).then(r => r.json()).then(j => { META = j; render(); }).catch(() => {});
+});
+
+(async function init(){
+  try {
+    const [m, nk, d] = await Promise.all([
+      fetch(MODEL_URL, {cache:"no-cache"}).then(r => r.json()),
+      fetch("names_ko.json").then(r => r.json()),
+      fetch("data.json").then(r => r.json()).catch(() => ({})),
+    ]);
+    M = m; NK = nk; D = d;
+    ids = D.brawler_ids || {};
+    for (const [name, id] of Object.entries(ids)) ko[name] = (NK.brawlers_by_id||{})[id] || name;
+    buildPersonal();
+    if (S.map && !M.maps[S.map]) S.map = null;
+    const t = new Date(M.generated_at);
+    document.getElementById("info").innerHTML = `모델 ${t.toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})}<br>${M.matches.toLocaleString()}판`;
+    render();
+  } catch (e) {
+    document.getElementById("app").innerHTML = `<div class="card">모델을 못 불러왔어: ${esc(e.message)}</div>`;
+  }
+})();
+</script>
+</body>
+</html>
