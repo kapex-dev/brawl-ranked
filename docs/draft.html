@@ -347,6 +347,14 @@ function turnInfo(){
   const next = first ? (firstTeamPicks ? first : (first === "ally" ? "enemy" : "ally")) : (x < y ? "ally" : null);
   return {phase: "pick", next, first, k};
 }
+// x를 넣었을 때, 상대 픽과의 상성(카운터 항)이 승률을 몇 %p 바꾸는지
+function matchupEffect(x, mine, theirs){
+  if (!theirs.length) return null;
+  const p = winProb(S.map, [...mine, x], theirs);
+  let dz = 0; for (const y of theirs) dz += vs(x, y);
+  const z = Math.log(p / (1 - p)), p0 = 1 / (1 + Math.exp(-(z - dz)));
+  return p - p0;
+}
 function reasonsFor(x, mine, theirs, forEnemy){
   const mode = (M.maps[S.map]||{}).mode, out = [];
   const ms = score(x, mode, S.map);
@@ -356,7 +364,9 @@ function reasonsFor(x, mine, theirs, forEnemy){
     if (v > 0.04) out.push([`${bName(y)} 상대로 유리`, v]); else if (v < -0.04) out.push([`${bName(y)} 상대로 불리`, v]); }
   for (const a of mine){ const v = syn(x, a); if (v > 0.04) out.push([`${bName(a)}와 궁합 좋음`, v]); else if (v < -0.04) out.push([`${bName(a)}와 궁합 별로`, v]); }
   out.sort((p, q) => Math.abs(q[1]) - Math.abs(p[1]));
-  return out.slice(0, 2).map(([t, v]) => `<span class="${v >= 0 ? "pos" : "neg"}">${esc(t)}</span>`).join(" · ") || `<span class="muted">특별한 장단점 없음 (무난)</span>`;
+  const eff = matchupEffect(x, mine, theirs);
+  const effTxt = eff === null ? "" : `<div class="small ${Math.abs(eff) < 0.005 ? "muted" : (eff > 0 ? "pos" : "neg")}">${forEnemy ? "우리 픽" : "상대 픽"} 상성 반영 ${eff >= 0 ? "+" : ""}${(eff*100).toFixed(1)}%p</div>`;
+  return (out.slice(0, 2).map(([t, v]) => `<span class="${v >= 0 ? "pos" : "neg"}">${esc(t)}</span>`).join(" · ") || `<span class="muted">특별한 장단점 없음 (무난)</span>`) + effTxt;
 }
 function renderRecs(r, ally, enemy, perLabel){
   const t = turnInfo();
@@ -370,7 +380,7 @@ function renderRecs(r, ally, enemy, perLabel){
   const threatList = (label) => r.bans.slice(0, 6).map((o, i) => `<div class="rec" data-ban="${o.x}">
       <div class="rank">${i+1}</div><img src="${bImg(o.x)}" alt="">
       <div style="min-width:0"><div class="nm">${esc(bName(o.x))}</div>
-        <div class="why">${reasonsFor(o.x, enemy, ally)}</div></div>
+        <div class="why">${reasonsFor(o.x, enemy, ally, true)}</div></div>
       <div class="num"><div class="small muted">${label}</div><div class="big neg">${pct(o.p)}</div>
         <div class="small neg">${((o.p - r.base)*100).toFixed(1)}%p</div></div></div>`).join("");
 

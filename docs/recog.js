@@ -293,7 +293,7 @@
         });
       };
       fix([...out.ally, ...out.enemy].filter(x => x.state === "locked"));
-      fix(out.bans);
+      // 밴은 두 팀이 같은 브롤러를 밴할 수 있어서 중복을 허용한다
       return out;
     }
   }
