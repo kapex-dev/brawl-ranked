@@ -84,6 +84,15 @@
   table.meta td{padding:4px;border-bottom:1px solid var(--line)}
   table.meta img{width:26px;height:26px;border-radius:6px;vertical-align:middle;margin-right:4px}
   .loading{padding:40px;text-align:center;color:var(--muted)}
+  .slot .q{position:absolute;top:2px;left:2px;background:var(--accent);color:#000;border-radius:50%;width:16px;height:16px;font-size:11px;line-height:16px;text-align:center;font-weight:700}
+  .slot.ghost img{opacity:.4}
+  .slot .think{position:absolute;top:0;left:0;right:0;background:rgba(0,0,0,.6);font-size:9px;color:#fff;text-align:center}
+  .autobar{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted);margin-bottom:8px;flex-wrap:wrap}
+  .autobar .dot{width:8px;height:8px;border-radius:50%;background:#555;flex:none}
+  .autobar .dot.on{background:var(--win);box-shadow:0 0 6px var(--win)}
+  .cands{display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap;font-size:12px}
+  .cands .cand{display:flex;flex-direction:column;align-items:center;cursor:pointer;border:1px solid var(--line);border-radius:8px;padding:3px;font-size:10px}
+  .cands .cand img{width:40px;height:40px;border-radius:6px}
 </style>
 </head>
 <body>
@@ -98,6 +107,7 @@
 </div>
 <main id="app"><div class="loading">모델 불러오는 중…</div></main>
 
+<script src="recog.js"></script>
 <script>
 "use strict";
 const MODEL_URL = "https://raw.githubusercontent.com/kapex-dev/brawl-ranked/meta-data/model.json";
@@ -128,7 +138,16 @@ const S = {
   enemy: [null,null,null],
   active: {group:"bans", i:0},
   q: "", mapOpen: false, mapQ: "",
+  // 자동 인식 (안드로이드 앱이 화면을 보내 줄 때)
+  auto: { on: store.get("auto", true), last: 0, draft: false, ocr: "", wasActive: false },
+  meta:    { ally:[null,null,null], enemy:[null,null,null], bans:[null,null,null,null,null,null] },
+  manual:  { ally:[false,false,false], enemy:[false,false,false], bans:[false,false,false,false,false,false] },
+  planned: { ally:[false,false,false], enemy:[false,false,false] },
+  hover:   { ally:[null,null,null], enemy:[null,null,null] },
+  manualMap: false,
 };
+const KIND = {ally:"ally", enemy:"enemy", bans:"ban"};
+let RG = null, rgBusy = false;
 
 // ------------------------------------------------------------ 모델 (draft_model.py와 같은 계산)
 const pair = (x,y) => x < y ? [x,y] : [y,x];
@@ -247,9 +266,14 @@ function renderMapCard(){
 function slotHtml(group, i, x){
   const act = S.active.group === group && S.active.i === i;
   const cls = group === "bans" ? "ban" : group;
-  if (!x) return `<div class="slot ${cls} ${act?"active":""}" data-g="${group}" data-i="${i}">${group==="bans"?"밴":"+"}</div>`;
+  if (!x) {
+    const h = group !== "bans" && S.hover[group][i];
+    if (h) return `<div class="slot ${cls} ghost ${act?"active":""}" data-g="${group}" data-i="${i}"><img src="${bImg(h)}" alt=""><span class="think">고민 중</span></div>`;
+    return `<div class="slot ${cls} ${act?"active":""}" data-g="${group}" data-i="${i}">${group==="bans"?"밴":"+"}</div>`;
+  }
+  const meta = S.meta[group][i], unsure = meta && !meta.sure && !S.manual[group][i];
   return `<div class="slot ${cls} filled ${act?"active":""}" data-g="${group}" data-i="${i}">
-    <img src="${bImg(x)}" alt=""><span class="x" data-clear="${group}:${i}">×</span>
+    <img src="${bImg(x)}" alt="">${unsure ? '<span class="q">?</span>' : ""}<span class="x" data-clear="${group}:${i}">×</span>
     <span class="lbl">${esc(bName(x))}</span></div>`;
 }
 
@@ -266,8 +290,12 @@ function renderDraft(){
     const a = per.all;
     return a[0] ? `<div class="small muted">내 전적 ${a[0]}판 ${Math.round(a[1]/a[0]*100)}%</div>` : `<div class="small muted">내 전적 없음</div>`;
   };
+  const am = S.meta[S.active.group][S.active.i];
+  const cbar = (am && am.cands && am.cands.length && !S.manual[S.active.group][S.active.i]) ?
+    `<div class="cands"><span>이 칸 맞아?</span>${am.cands.slice(0,4).map(n => `<div class="cand" data-cand="${n}"><img src="${bImg(n)}" alt=""><span>${esc(bName(n))}</span></div>`).join("")}<span class="muted small">아니면 아래 목록에서 골라 줘 (다음부턴 기억해)</span></div>` : "";
   return `
   <div class="card">
+    ${autoBar()}
     <h2>밴</h2>
     <div class="slots bans">${S.bans.map((x,i) => slotHtml("bans", i, x)).join("")}</div>
     <div class="teamlbl ally">우리 팀</div>
@@ -278,6 +306,7 @@ function renderDraft(){
       <div class="winrow"><span style="color:var(--ally)">우리 ${pct(r.base)}</span><span style="color:var(--enemy)">${pct(1-r.base)} 상대</span></div>
       <div class="bar"><div style="width:${(r.base*100).toFixed(1)}%"></div></div>
     </div>
+    ${cbar}
     <div class="row" style="margin-top:8px"><button class="btn" id="reset">초기화</button>
       <span class="hint">칸을 누르고 아래에서 브롤러를 골라. 다음 빈칸으로 자동 이동해.</span></div>
   </div>
@@ -346,8 +375,11 @@ function nextEmpty(){
   }
 }
 function place(x){
-  const arr = S[S.active.group];
-  arr[S.active.i] = x;
+  const g = S.active.group, i = S.active.i;
+  S[g][i] = x; S.manual[g][i] = true; S.meta[g][i] = null;
+  if (g !== "bans") S.planned[g][i] = false;
+  // 화면에서 읽은 그림이 있는 칸을 고친 거면 그 그림을 기억한다
+  if (RG && RG.last[KIND[g]] && RG.last[KIND[g]][i]) RG.learn(KIND[g], i, x);
   nextEmpty();
   S.q = "";
   render();
@@ -359,23 +391,103 @@ function bind(){
   const mq = $("mapq");
   if (mq) mq.oninput = e => { S.mapQ = e.target.value; const pos = e.target.selectionStart; render(); const n=$("mapq"); n.focus(); n.setSelectionRange(pos,pos); };
   document.querySelectorAll("[data-map]").forEach(el => el.onclick = () => {
-    S.map = el.dataset.map; store.set("map", S.map); S.mapOpen = false; S.mapQ = ""; render(); });
+    S.map = el.dataset.map; store.set("map", S.map); S.manualMap = true; S.mapOpen = false; S.mapQ = ""; render(); });
   document.querySelectorAll("[data-person]").forEach(el => el.onclick = () => {
     S.person = el.dataset.person; store.set("person", S.person); render(); });
   document.querySelectorAll(".slot").forEach(el => el.onclick = e => {
     const c = e.target.dataset.clear;
-    if (c){ const [g,i] = c.split(":"); S[g][+i] = null; S.active = {group:g, i:+i}; render(); return; }
+    if (c){ const [g,i] = c.split(":"); S[g][+i] = null; S.manual[g][+i] = true; S.meta[g][+i] = null; S.active = {group:g, i:+i}; render(); return; }
     S.active = {group: el.dataset.g, i: +el.dataset.i}; render(); });
   document.querySelectorAll("[data-b]").forEach(el => el.onclick = () => place(el.dataset.b));
   document.querySelectorAll("[data-pick]").forEach(el => el.onclick = () => {
-    const i = S.ally.indexOf(null); if (i < 0) return; S.ally[i] = el.dataset.pick; nextEmpty(); render(); });
+    const i = S.ally.indexOf(null); if (i < 0) return; S.ally[i] = el.dataset.pick; S.planned.ally[i] = true; nextEmpty(); render(); });
   document.querySelectorAll("[data-ban]").forEach(el => el.onclick = () => {
     const i = S.bans.indexOf(null); if (i < 0) return; S.bans[i] = el.dataset.ban; nextEmpty(); render(); });
   const bq = $("bq");
   if (bq) bq.oninput = e => { S.q = e.target.value; const pos = e.target.selectionStart; render(); const n=$("bq"); n.focus(); n.setSelectionRange(pos,pos); };
   const rs = $("reset");
-  if (rs) rs.onclick = () => { S.bans = Array(6).fill(null); S.ally = [null,null,null]; S.enemy = [null,null,null]; S.active = {group:"bans", i:0}; render(); };
+  if (rs) rs.onclick = () => { resetDraft(); render(); };
+  document.querySelectorAll("[data-cand]").forEach(el => el.onclick = () => place(el.dataset.cand));
+  const at = $("autotoggle"); if (at) at.onclick = () => { S.auto.on = !S.auto.on; store.set("auto", S.auto.on); render(); };
+  const tf = $("testshot"); if (tf) tf.onchange = async e => { const f = e.target.files[0]; if (!f) return;
+    const bmp = await createImageBitmap(f); await feed(bmp, {cropW: bmp.width, screenH: bmp.height, ocr: ""}); };
 }
+
+// ------------------------------------------------------------ 자동 인식
+function resetDraft(){
+  S.bans = Array(6).fill(null); S.ally = [null,null,null]; S.enemy = [null,null,null];
+  for (const g of ["ally","enemy","bans"]) { S.manual[g] = S.manual[g].map(() => false); S.meta[g] = S.meta[g].map(() => null); }
+  for (const g of ["ally","enemy"]) { S.planned[g] = [false,false,false]; S.hover[g] = [null,null,null]; }
+  S.active = {group:"bans", i:0}; S.manualMap = false;
+}
+function autoBar(){
+  if (!params.get("app") && !params.get("test") && !S.auto.last) return "";
+  const live = S.auto.last && Date.now() - S.auto.last < 6000;
+  let t;
+  if (!S.auto.on) t = "자동 인식 꺼짐";
+  else if (!live) t = "화면 인식 대기 중 · 앱에서 '화면 인식 켜기'를 눌러 줘";
+  else if (!S.auto.draft) t = "밴픽 화면을 기다리는 중";
+  else t = "자동 인식 중" + (RG ? ` · 기억한 그림 ${RG.learnedCount()}개` : "");
+  return `<div class="autobar"><span class="dot ${live && S.auto.draft && S.auto.on ? "on" : ""}"></span><span>${t}</span>
+    <button class="btn" id="autotoggle">${S.auto.on ? "자동 끄기" : "자동 켜기"}</button>
+    ${params.get("test") ? '<input type="file" id="testshot" accept="image/*">' : ""}</div>`;
+}
+function lev(a, b){ const d = Array.from({length:a.length+1}, (_, i) => [i]); for (let j=1;j<=b.length;j++) d[0][j]=j;
+  for (let i=1;i<=a.length;i++) for (let j=1;j<=b.length;j++) d[i][j] = Math.min(d[i-1][j]+1, d[i][j-1]+1, d[i-1][j-1]+(a[i-1]===b[j-1]?0:1)); return d[a.length][b.length]; }
+function findMap(ocr){
+  const norm = s => String(s).replace(/\s+/g, "");
+  const t = norm(ocr); let best = null, bl = 0;
+  for (const m of Object.keys(M.maps)) { const k = norm(mapKo(m)); if (k.length >= 2 && t.includes(k) && k.length > bl) { best = m; bl = k.length; } }
+  if (best) return best;
+  const lines = String(ocr).split(/\n/).map(norm).filter(Boolean);
+  for (const m of Object.keys(M.maps)) { const k = norm(mapKo(m)); if (k.length < 3) continue;
+    for (const L of lines) if (Math.abs(L.length - k.length) <= 1 && lev(L, k) <= 1) return m; }
+  return null;
+}
+let lastSig = "";
+function softRender(force){
+  const live = S.auto.last && Date.now() - S.auto.last < 6000;
+  const sig = JSON.stringify([S.ally, S.enemy, S.bans, S.map, S.hover, S.meta, S.auto.draft, S.auto.on, live]);
+  if (!force && sig === lastSig) return;
+  const a = document.activeElement; if (a && a.tagName === "INPUT" && a.type !== "file") return;
+  lastSig = sig; render();
+}
+function applyRecog(st, info){
+  S.auto.last = Date.now(); S.auto.draft = !!st.draft;
+  if (!S.auto.on || !st.draft) return softRender();
+  const allEmpty = st.ally.every(x => x.state === "empty") && st.enemy.every(x => x.state === "empty") && st.bans.length === 0;
+  if (allEmpty && S.auto.wasActive) resetDraft();          // 새 판 시작
+  S.auto.wasActive = !allEmpty;
+  if (info && info.ocr) { S.auto.ocr = info.ocr; const m = findMap(info.ocr);
+    if (m && !S.manualMap && m !== S.map) { S.map = m; store.set("map", m); } }
+  for (const g of ["ally","enemy"]) st[g].forEach((r, i) => {
+    S.hover[g][i] = r.state === "hover" ? r.name : null;
+    if (S.manual[g][i]) return;
+    if (r.state === "locked") { S[g][i] = r.name; S.meta[g][i] = {sure: r.sure, cands: r.cands}; S.planned[g][i] = false; }
+    else if (!S.planned[g][i]) { S[g][i] = null; S.meta[g][i] = null; }
+  });
+  const seen = new Set();
+  st.bans.forEach(b => { seen.add(b.slot); if (S.manual.bans[b.slot]) return; S.bans[b.slot] = b.name; S.meta.bans[b.slot] = {sure: b.sure, cands: b.cands}; });
+  for (let i = 0; i < 6; i++) if (!seen.has(i) && !S.manual.bans[i]) { S.bans[i] = null; S.meta.bans[i] = null; }
+  softRender();
+}
+async function feed(bmp, info){
+  if (!M || rgBusy) return;
+  rgBusy = true;
+  try {
+    if (!RG) RG = new Recognizer();
+    await RG.init(ids);
+    applyRecog(RG.analyze(bmp, info), info);
+  } catch (e) { console.log("recog error", e); }
+  finally { rgBusy = false; if (bmp.close) bmp.close(); }
+}
+// 안드로이드 앱이 1~2초마다 부른다: onFrame("data:image/jpeg;base64,...", {cropW, cropH, screenH, ocr})
+window.onFrame = async (dataUrl, info) => {
+  if (rgBusy) return "busy";
+  try { const blob = await (await fetch(dataUrl)).blob(); await feed(await createImageBitmap(blob), info || {}); } catch (e) { console.log(e); }
+  return "ok";
+};
+setInterval(() => { if (S.auto.last && S.tab === "draft") softRender(); }, 3000);   // 연결 끊김 표시용 (바뀐 게 있을 때만 다시 그림)
 
 document.querySelectorAll(".tab").forEach(t => t.onclick = () => {
   S.tab = t.dataset.tab; render();
