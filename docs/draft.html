@@ -60,6 +60,7 @@
   .bcell img{width:46px;height:46px;border-radius:8px;background:var(--panel2)}
   .bcell span{font-size:10px;text-align:center;line-height:1.15;margin-top:2px;max-width:56px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .bcell.taken{opacity:.25;pointer-events:none}
+  .bcell .wp{font-size:10px;line-height:1.1}
   .dlayout{display:grid;grid-template-columns:minmax(300px,400px) 1fr;gap:10px;align-items:start}
   .dlayout>div{min-width:0}
   @media (max-width:700px){.dlayout{grid-template-columns:1fr}}
@@ -269,6 +270,11 @@ function render(){
 function mapMatch(name, mode, q){
   return !q || name.toLowerCase().includes(q) || mapKo(name).includes(q) || (MODE_KO[mode]||"").includes(q);
 }
+// 확정 픽 + 고민 중 픽. skipI/skipG 칸은 비워 둔다(그 칸에 넣을 후보를 계산할 때)
+function liveTeams(skipI, skipG){
+  const pick = g => S[g].map((x,i) => (g === skipG && i === skipI) ? null : (x || S.hover[g][i])).filter(Boolean);
+  return {a: pick("ally"), e: pick("enemy")};
+}
 function renderMapCard(){
   const maps = sortedMaps();
   const q = S.mapQ.trim().toLowerCase();
@@ -316,6 +322,15 @@ function renderDraft(){
   const q = S.q.trim().toLowerCase();
   const all = Object.keys(M.games).sort((a,b) => bName(a).localeCompare(bName(b), "ko"));
   const shown = all;
+  // 실시간 승률: 고민 중(아직 확정 안 된) 픽까지 반영
+  const live = liveTeams(-1);
+  const pLive = winProb(S.map, live.a, live.e);
+  const hasHover = live.a.length > ally.length || live.e.length > enemy.length;
+  // 지금 칸에 각 브롤러를 넣었을 때 우리 승률 (선택 전 미리보기)
+  const ag = S.active.group, slotOpen = ag !== "bans" && !S[ag][S.active.i];
+  const cellP = {};
+  if (slotOpen) { const t = liveTeams(S.active.i, ag);
+    for (const x of all) if (!taken.has(x)) cellP[x] = ag === "ally" ? winProb(S.map, [...t.a, x], t.e) : winProb(S.map, t.a, [...t.e, x]); }
   const perLabel = per => {
     if (!per) return "";
     const a = per.all;
@@ -337,8 +352,10 @@ function renderDraft(){
     <div class="teamlbl enemy">상대 팀</div>
     <div class="slots">${S.enemy.map((x,i) => slotHtml("enemy", i, x)).join("")}</div>
     <div style="margin-top:10px">
-      <div class="winrow"><span style="color:var(--ally)">우리 ${pct(r.base)}</span><span style="color:var(--enemy)">${pct(1-r.base)} 상대</span></div>
-      <div class="bar"><div style="width:${(r.base*100).toFixed(1)}%"></div></div>
+      <div class="winrow"><span style="color:var(--ally)" id="wpA">우리 ${pct(pLive)}</span>
+        <span class="small muted" id="wpNote">${hasHover ? `고민 중 픽 반영 · 확정만 ${pct(r.base)}` : ""}</span>
+        <span style="color:var(--enemy)" id="wpE">${pct(1-pLive)} 상대</span></div>
+      <div class="bar"><div id="wpBar" style="width:${(pLive*100).toFixed(1)}%"></div></div>
     </div>
     ${cbar}
     <div class="row" style="margin-top:8px"><button class="btn" id="reset">초기화</button>
@@ -348,7 +365,7 @@ function renderDraft(){
   <div class="card">
     <input type="search" id="bq" placeholder="브롤러 검색 (한글/영어)" value="${esc(S.q)}">
     <div class="grid">${shown.map(x => `<div class="bcell ${taken.has(x)?"taken":""}" data-b="${x}"${q && !(bName(x).includes(q) || x.toLowerCase().includes(q)) ? ' style="display:none"' : ""}>
-      <img src="${bImg(x)}" alt="" loading="lazy"><span>${esc(bName(x))}</span></div>`).join("")}</div>
+      <img src="${bImg(x)}" alt="" loading="lazy"><span>${esc(bName(x))}</span>${cellP[x] !== undefined ? `<b class="wp ${cellP[x] >= pLive ? "pos" : "neg"}">${Math.round(cellP[x]*100)}%</b>` : ""}</div>`).join("")}</div>
   </div>
   <div class="hint">전설 1~마스터 3 경기 ${M.matches.toLocaleString()}판으로 학습. 검증 정확도 ${(M.validation.model.accuracy*100).toFixed(1)}%
    (모델이 60% 넘게 확신한 경기는 ${(M.validation.model.confident_accuracy*100).toFixed(1)}% 적중). 실력 차이가 더 크게 작용하니 참고용으로 써.</div>
@@ -497,6 +514,15 @@ function bind(){
     if (c){ const [g,i] = c.split(":"); S[g][+i] = null; S.manual[g][+i] = true; S.meta[g][+i] = null; S.active = {group:g, i:+i}; render(); return; }
     S.active = {group: el.dataset.g, i: +el.dataset.i}; render(); });
   document.querySelectorAll("[data-b]").forEach(el => el.onclick = () => place(el.dataset.b));
+  // 마우스를 올리면 승률 바가 바로 바뀜 (확정 전 미리보기, 다시 그리지 않음)
+  const bar = $("wpBar"), wa = $("wpA"), we = $("wpE");
+  if (bar) { const orig = [bar.style.width, wa.textContent, we.textContent];
+    document.querySelectorAll(".bcell[data-b]").forEach(el => {
+      const w = el.querySelector(".wp"); if (!w) return;
+      el.onmouseenter = () => { const v = parseInt(w.textContent) / 100;
+        bar.style.width = (v*100) + "%"; wa.textContent = "우리 " + Math.round(v*100) + "%"; we.textContent = Math.round(100 - v*100) + "% 상대"; };
+      el.onmouseleave = () => { [bar.style.width, wa.textContent, we.textContent] = orig; };
+    }); }
   document.querySelectorAll("[data-pick]").forEach(el => el.onclick = () => {
     const i = S.ally.indexOf(null); if (i < 0) return; S.ally[i] = el.dataset.pick; S.planned.ally[i] = true; S.active = {group:"ally", i}; nextEmpty(); render(); });
   document.querySelectorAll("[data-ban]").forEach(el => el.onclick = () => {
