@@ -32,6 +32,8 @@
   const ICON = id => `https://cdn.brawlify.com/brawlers/borderless/${id}.png`;
   const EMOJI = id => `https://cdn.brawlify.com/brawlers/emoji/${id}.png`;
   const LS_KEY = "draft:learned:v1";
+  const LS_MAPS = "draft:maps:v1";
+  const BW = 64, BH = 18;   // 맵 배너 비교 해상도
 
   function canvas(w, h) {
     if (typeof OffscreenCanvas !== "undefined") return new OffscreenCanvas(w, h);
@@ -99,6 +101,24 @@
   const isGreen = (R, G, B) => G > 160 && R < 150 && B < 120;
   const isSil = (R, G, B) => B > 150 && R < 80 && G < 130;
 
+  // 밴 아이콘은 우리 쪽(파랑)/상대 쪽(빨강) 배경이 달라서 배경을 회색으로 지운 뒤 비교
+  function neutral(d) {
+    const o = new Uint8ClampedArray(d);
+    for (let i = 0; i < o.length; i += 4) if (isBg(o[i], o[i + 1], o[i + 2])) { o[i] = o[i + 1] = o[i + 2] = 128; }
+    return o;
+  }
+  function pxWH(src, sx, sy, sw, sh, w, h) {
+    const c = canvas(w, h), x = c.getContext("2d", { willReadFrequently: true });
+    x.drawImage(src, sx, sy, sw, sh, 0, 0, w, h);
+    const d = x.getImageData(0, 0, w, h).data, g = new Uint8ClampedArray(w * h);
+    for (let i = 0; i < w * h; i++) g[i] = (d[i * 4] * 3 + d[i * 4 + 1] * 5 + d[i * 4 + 2] * 2) / 10;
+    return g;
+  }
+  function corrGray(a, b) {
+    const n = a.length; let ma = 0, mb = 0; for (let i = 0; i < n; i++) { ma += a[i]; mb += b[i]; } ma /= n; mb /= n;
+    let num = 0, da = 0, db = 0; for (let i = 0; i < n; i++) { const p = a[i] - ma, q = b[i] - mb; num += p * q; da += p * p; db += q * q; }
+    return num / Math.sqrt(da * db + 1e-9);
+  }
   function toB64(u8) { let s = ""; for (let i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return btoa(s); }
   function fromB64(b) { const s = atob(b), u = new Uint8ClampedArray(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
   function rgbOnly(d) { const n = d.length / 4, o = new Uint8ClampedArray(n * 3); for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) o[i * 3 + c] = d[i * 4 + c]; return o; }
@@ -113,6 +133,8 @@
       this.ref = {}; this.hist = { face: {}, ban: {} }; this.win = { enemy: {}, ally: {}, ban: {} };
       this.ready = false; this.cache = new Map(); this.last = { ally: [], enemy: [], ban: [] };
       try { this.learned = JSON.parse(localStorage.getItem(LS_KEY) || "{}"); } catch (e) { this.learned = {}; }
+      try { this.maps = JSON.parse(localStorage.getItem(LS_MAPS) || "{}"); } catch (e) { this.maps = {}; }
+      this.lastBanner = null;
       this.learnedPrep = {};
     }
 
@@ -175,10 +197,28 @@
       return true;
     }
 
+    // 맵 배너 그림으로 맵 맞히기 (사용자가 한 번 고른 맵을 기억)
+    matchMap() {
+      if (!this.lastBanner) return null;
+      let best = null;
+      for (const [name, list] of Object.entries(this.maps)) for (const b64 of list) {
+        const v = corrGray(this.lastBanner, fromB64(b64)); if (!best || v > best[1]) best = [name, v];
+      }
+      return best && best[1] > 0.9 ? best[0] : null;
+    }
+    learnMap(name) {
+      if (!this.lastBanner || !name) return false;
+      const list = (this.maps[name] ||= []);
+      list.unshift(toB64(this.lastBanner)); if (list.length > 3) list.length = 3;
+      try { localStorage.setItem(LS_MAPS, JSON.stringify(this.maps)); } catch (e) {}
+      return true;
+    }
+
     learnedCount() { let n = 0; for (const k of Object.values(this.learned)) for (const l of Object.values(k)) n += l.length; return n; }
 
     classify(src, box, kind, slotKey) {
-      const a = px(src, box[0], box[1], box[2] - box[0], box[3] - box[1]);
+      let a = px(src, box[0], box[1], box[2] - box[0], box[3] - box[1]);
+      if (kind === "ban") a = neutral(a);
       this.last[kind][slotKey] = a;
       // 같은 그림이면 지난 결과 재사용
       const sig = kind + ":" + Array.from(px(src, box[0], box[1], box[2] - box[0], box[3] - box[1], 6)).filter((_, i) => i % 4 !== 3).map(v => v >> 5).join("");
@@ -187,7 +227,7 @@
       // 1) 사용자가 가르쳐 준 템플릿 (게임 그림 그대로)
       let bestL = null;
       for (const [name, R] of this.learnedFor(kind)) { const v = corr(a, R); if (!bestL || v > bestL[1]) bestL = [name, v]; }
-      if (bestL && bestL[1] > 0.9) {
+      if (bestL && bestL[1] > (kind === "ban" ? 0.86 : 0.9)) {
         const r = { name: bestL[0], score: +bestL[1].toFixed(3), sure: true, learned: true, cands: [bestL[0]] };
         this.cache.set(sig, r); return r;
       }
@@ -219,6 +259,8 @@
       const B = b => [b[0] * f * k, b[1] * f * k, b[2] * f * k, b[3] * f * k];
       const grab = (b, n = 16) => { const q = B(b); return px(src, q[0], q[1], q[2] - q[0], q[3] - q[1], n); };
 
+      const bb = B(LAYOUT.banner);
+      this.lastBanner = pxWH(src, bb[0], bb[1], bb[2] - bb[0], bb[3] - bb[1], BW, BH);
       const panel = meanRGB(grab(LAYOUT.enemyPanel));
       const draft = panel[0] > 75 && panel[1] < 30 && panel[2] < 30;
       const out = { draft, ally: [], enemy: [], bans: [] };

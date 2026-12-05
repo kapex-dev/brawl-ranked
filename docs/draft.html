@@ -84,6 +84,12 @@
   table.meta td{padding:4px;border-bottom:1px solid var(--line)}
   table.meta img{width:26px;height:26px;border-radius:6px;vertical-align:middle;margin-right:4px}
   .loading{padding:40px;text-align:center;color:var(--muted)}
+  .recs .turn{font-weight:800;font-size:15px;margin:2px 0 8px;color:var(--accent)}
+  .rec .rank{width:18px;text-align:center;color:var(--muted);font-weight:700;flex:none}
+  .rec .why{font-size:11px;line-height:1.3;margin-top:1px}
+  .more{margin-top:8px;font-size:12px;color:var(--muted)}
+  .more summary{cursor:pointer;padding:4px 0}
+  .ocr{font-size:10px;color:var(--muted);width:100%}
   .slot .q{position:absolute;top:2px;left:2px;background:var(--accent);color:#000;border-radius:50%;width:16px;height:16px;font-size:11px;line-height:16px;text-align:center;font-weight:700}
   .slot.ghost img{opacity:.4}
   .slot .think{position:absolute;top:0;left:0;right:0;background:rgba(0,0,0,.6);font-size:9px;color:#fff;text-align:center}
@@ -311,30 +317,83 @@ function renderDraft(){
       <span class="hint">칸을 누르고 아래에서 브롤러를 골라. 다음 빈칸으로 자동 이동해.</span></div>
   </div>
 
+  ${renderRecs(r, ally, enemy, perLabel)}
+
   <div class="card">
     <input type="search" id="bq" placeholder="브롤러 검색 (한글/영어)" value="${esc(S.q)}">
     <div class="grid">${shown.map(x => `<div class="bcell ${taken.has(x)?"taken":""}" data-b="${x}">
       <img src="${bImg(x)}" alt="" loading="lazy"><span>${esc(bName(x))}</span></div>`).join("")}</div>
   </div>
-
-  <div class="two">
-    <div class="card">
-      <h2>추천 픽 <span class="small">(탭하면 우리 팀에 넣기)</span></h2>
-      ${ally.length >= 3 ? `<div class="muted small">우리 팀 픽 완료</div>` :
-        r.picks.map(o => `<div class="rec" data-pick="${o.x}">
-          <img src="${bImg(o.x)}" alt=""><div><div class="nm">${esc(bName(o.x))}</div>${perLabel(o.per)}</div>
-          <div class="num"><div class="big">${pct(o.p)}</div>
-          <div class="small muted">${enemy.length<3 ? "받아치면 "+pct(o.reply) : ""} <span class="${o.gain>=0?"pos":"neg"}">${o.gain>=0?"+":""}${(o.gain*100).toFixed(1)}</span></div></div></div>`).join("")}
-    </div>
-    <div class="card">
-      <h2>추천 밴 <span class="small">(상대가 가져가면 위험한 순)</span></h2>
-      ${r.bans.map(o => `<div class="rec" data-ban="${o.x}">
-        <img src="${bImg(o.x)}" alt=""><div class="nm">${esc(bName(o.x))}</div>
-        <div class="num"><div class="small muted">상대가 뽑으면</div><div class="big neg">우리 ${pct(o.p)}</div></div></div>`).join("")}
-    </div>
-  </div>
   <div class="hint">전설 1~마스터 3 경기 ${M.matches.toLocaleString()}판으로 학습. 검증 정확도 ${(M.validation.model.accuracy*100).toFixed(1)}%
    (모델이 60% 넘게 확신한 경기는 ${(M.validation.model.confident_accuracy*100).toFixed(1)}% 적중). 실력 차이가 더 크게 작용하니 참고용으로 써.</div>`;
+}
+
+// ------------------------------------------------------------ 지금 차례 / 추천 이유
+// 픽 순서 1-2-2-1: 선픽 팀이 1·4·5번째, 후픽 팀이 2·3·6번째
+function turnInfo(){
+  const x = S.ally.filter(Boolean).length, y = S.enemy.filter(Boolean).length, k = x + y;
+  const bansN = S.bans.filter(Boolean).length;
+  const A = [0,1,1,1,2,3,3], B = [0,0,1,2,2,2,3];
+  if (k >= 6) return {phase: "done"};
+  if (k === 0) {
+    const banPhase = S.auto.last ? bansN < 6 : (bansN > 0 && bansN < 6);
+    return {phase: banPhase ? "ban" : "pick", next: null, k};
+  }
+  let first = null;
+  const asAlly = x === A[k] && y === B[k], asEnemy = x === B[k] && y === A[k];
+  if (asAlly && !asEnemy) first = "ally"; else if (asEnemy && !asAlly) first = "enemy";
+  if (first) S.firstTeam = first; else first = S.firstTeam || null;   // 2·4번째 뒤엔 숫자만으론 모름 → 앞에서 본 걸 기억
+  const firstTeamPicks = [true,false,false,true,true,false][k];
+  const next = first ? (firstTeamPicks ? first : (first === "ally" ? "enemy" : "ally")) : (x < y ? "ally" : null);
+  return {phase: "pick", next, first, k};
+}
+function reasonsFor(x, mine, theirs, forEnemy){
+  const mode = (M.maps[S.map]||{}).mode, out = [];
+  const ms = score(x, mode, S.map);
+  if (ms > 0.06) out.push([`이 맵에서 강함`, ms]);
+  else if (ms < -0.06) out.push([`이 맵에선 약한 편`, ms]);
+  for (const y of theirs){ const v = vs(x, y);
+    if (v > 0.04) out.push([`${bName(y)} 상대로 유리`, v]); else if (v < -0.04) out.push([`${bName(y)} 상대로 불리`, v]); }
+  for (const a of mine){ const v = syn(x, a); if (v > 0.04) out.push([`${bName(a)}와 궁합 좋음`, v]); else if (v < -0.04) out.push([`${bName(a)}와 궁합 별로`, v]); }
+  out.sort((p, q) => Math.abs(q[1]) - Math.abs(p[1]));
+  return out.slice(0, 2).map(([t, v]) => `<span class="${v >= 0 ? "pos" : "neg"}">${esc(t)}</span>`).join(" · ") || `<span class="muted">특별한 장단점 없음 (무난)</span>`;
+}
+function renderRecs(r, ally, enemy, perLabel){
+  const t = turnInfo();
+  const pickList = () => r.picks.slice(0, 6).map((o, i) => `<div class="rec" data-pick="${o.x}">
+      <div class="rank">${i+1}</div><img src="${bImg(o.x)}" alt="">
+      <div style="min-width:0"><div class="nm">${esc(bName(o.x))}</div>
+        <div class="why">${reasonsFor(o.x, ally, enemy)}</div>${perLabel(o.per)}</div>
+      <div class="num"><div class="big">${pct(o.p)}</div>
+        <div class="small ${o.gain>=0?"pos":"neg"}">${o.gain>=0?"+":""}${(o.gain*100).toFixed(1)}%p</div>
+        ${enemy.length < 3 ? `<div class="small muted">최악 ${pct(o.reply)}</div>` : ""}</div></div>`).join("");
+  const threatList = (label) => r.bans.slice(0, 6).map((o, i) => `<div class="rec" data-ban="${o.x}">
+      <div class="rank">${i+1}</div><img src="${bImg(o.x)}" alt="">
+      <div style="min-width:0"><div class="nm">${esc(bName(o.x))}</div>
+        <div class="why">${reasonsFor(o.x, enemy, ally)}</div></div>
+      <div class="num"><div class="small muted">${label}</div><div class="big neg">${pct(o.p)}</div>
+        <div class="small neg">${((o.p - r.base)*100).toFixed(1)}%p</div></div></div>`).join("");
+
+  let head, body, foot;
+  if (t.phase === "done") {
+    head = `✅ 픽 완료`; body = `<div class="muted">예상 승률 <b style="color:var(--text)">${pct(r.base)}</b>. 이제 실력으로 이기자.</div>`; foot = "";
+  } else if (t.phase === "ban") {
+    head = `🚫 밴 단계 — 이 브롤러들을 밴해`;
+    body = threatList("상대가 쓰면 우리");
+    foot = `상대가 가져갔을 때 우리 승률이 가장 많이 떨어지는 순서야. 탭하면 밴 칸에 넣어.`;
+  } else if (t.next === "enemy") {
+    head = `⏳ 상대 픽 차례 — 이걸 고르면 위험해`;
+    body = threatList("상대가 고르면 우리");
+    foot = `상대가 뭘 고를지 대비용이야. 우리 차례가 되면 추천 픽으로 바뀌어.`;
+  } else {
+    const nth = t.k !== undefined ? ` (${t.k+1}번째 픽)` : "";
+    head = t.next === "ally" ? `👉 우리 픽 차례${nth} — 이걸 골라` : `👉 우리가 고를 브롤러 추천`;
+    body = ally.length >= 3 ? `<div class="muted small">우리 팀 픽 완료</div>` : pickList();
+    foot = `큰 숫자 = 이걸 고르면 예상 승률, 초록 숫자 = 지금보다 오르는 정도, 최악 = 상대가 가장 아픈 카운터로 받아쳤을 때. 탭하면 우리 팀에 넣어.`;
+  }
+  const other = (t.phase === "pick" && t.next !== "enemy") ? `<details class="more"><summary>상대가 고르면 위험한 브롤러 보기</summary>${threatList("상대가 고르면 우리")}</details>`
+              : (t.phase !== "done" ? `<details class="more"><summary>우리 추천 픽 보기</summary>${ally.length >= 3 ? "" : pickList()}</details>` : "");
+  return `<div class="card recs"><div class="turn">${head}</div>${body}<div class="hint">${foot}</div>${other}</div>`;
 }
 
 function renderMeta(){
@@ -391,7 +450,9 @@ function bind(){
   const mq = $("mapq");
   if (mq) mq.oninput = e => { S.mapQ = e.target.value; const pos = e.target.selectionStart; render(); const n=$("mapq"); n.focus(); n.setSelectionRange(pos,pos); };
   document.querySelectorAll("[data-map]").forEach(el => el.onclick = () => {
-    S.map = el.dataset.map; store.set("map", S.map); S.manualMap = true; S.mapOpen = false; S.mapQ = ""; render(); });
+    S.map = el.dataset.map; store.set("map", S.map); S.manualMap = true; S.mapOpen = false; S.mapQ = "";
+    if (RG && S.auto.draft && Date.now() - S.auto.last < 8000) RG.learnMap(S.map);   // 이 배너 = 이 맵
+    render(); });
   document.querySelectorAll("[data-person]").forEach(el => el.onclick = () => {
     S.person = el.dataset.person; store.set("person", S.person); render(); });
   document.querySelectorAll(".slot").forEach(el => el.onclick = e => {
@@ -418,19 +479,23 @@ function resetDraft(){
   S.bans = Array(6).fill(null); S.ally = [null,null,null]; S.enemy = [null,null,null];
   for (const g of ["ally","enemy","bans"]) { S.manual[g] = S.manual[g].map(() => false); S.meta[g] = S.meta[g].map(() => null); }
   for (const g of ["ally","enemy"]) { S.planned[g] = [false,false,false]; S.hover[g] = [null,null,null]; }
-  S.active = {group:"bans", i:0}; S.manualMap = false;
+  S.active = {group:"bans", i:0}; S.manualMap = false; S.firstTeam = null;
 }
 function autoBar(){
   if (!params.get("app") && !params.get("test") && !S.auto.last) return "";
   const live = S.auto.last && Date.now() - S.auto.last < 6000;
   let t;
   if (!S.auto.on) t = "자동 인식 꺼짐";
-  else if (!live) t = "화면 인식 대기 중 · 앱에서 '화면 인식 켜기'를 눌러 줘";
+  else if (!live) {
+    const cap = S.auto.cap && Date.now() - S.auto.capAt < 6000;
+    t = cap ? `화면은 받는 중 (${S.auto.cap.w}×${S.auto.cap.h}) · 밴픽 화면이 아님` : "화면 인식 대기 중 · 앱에서 '화면 인식 켜기'를 눌러 줘";
+  }
   else if (!S.auto.draft) t = "밴픽 화면을 기다리는 중";
   else t = "자동 인식 중" + (RG ? ` · 기억한 그림 ${RG.learnedCount()}개` : "");
+  const ocrLine = live && S.auto.draft ? `<div class="ocr">맵 인식: ${S.auto.mapHit ? esc(mapKo(S.auto.mapHit)) + " ✓" : "실패 — 맵을 한 번 직접 고르면 다음부터 기억해"}${S.auto.ocr ? ` · 읽은 글자 "${esc(S.auto.ocr.replace(/\n/g, " "))}"` : " · 글자 못 읽음"}</div>` : "";
   return `<div class="autobar"><span class="dot ${live && S.auto.draft && S.auto.on ? "on" : ""}"></span><span>${t}</span>
     <button class="btn" id="autotoggle">${S.auto.on ? "자동 끄기" : "자동 켜기"}</button>
-    ${params.get("test") ? '<input type="file" id="testshot" accept="image/*">' : ""}</div>`;
+    ${params.get("test") ? '<input type="file" id="testshot" accept="image/*">' : ""}${ocrLine}</div>`;
 }
 function lev(a, b){ const d = Array.from({length:a.length+1}, (_, i) => [i]); for (let j=1;j<=b.length;j++) d[0][j]=j;
   for (let i=1;i<=a.length;i++) for (let j=1;j<=b.length;j++) d[i][j] = Math.min(d[i-1][j]+1, d[i][j-1]+1, d[i-1][j-1]+(a[i-1]===b[j-1]?0:1)); return d[a.length][b.length]; }
@@ -458,8 +523,13 @@ function applyRecog(st, info){
   const allEmpty = st.ally.every(x => x.state === "empty") && st.enemy.every(x => x.state === "empty") && st.bans.length === 0;
   if (allEmpty && S.auto.wasActive) resetDraft();          // 새 판 시작
   S.auto.wasActive = !allEmpty;
-  if (info && info.ocr) { S.auto.ocr = info.ocr; const m = findMap(info.ocr);
-    if (m && !S.manualMap && m !== S.map) { S.map = m; store.set("map", m); } }
+  S.auto.ocr = (info && info.ocr) || "";
+  let m = S.auto.ocr ? findMap(S.auto.ocr) : null;
+  const viaImg = RG ? RG.matchMap() : null;
+  if (!m) m = viaImg;
+  else if (RG && viaImg !== m) RG.learnMap(m);            // 글자로 맞힌 맵은 배너 그림도 기억해 둔다
+  S.auto.mapHit = m || null;
+  if (m && M.maps[m] && !S.manualMap && m !== S.map) { S.map = m; store.set("map", m); }
   for (const g of ["ally","enemy"]) st[g].forEach((r, i) => {
     S.hover[g][i] = r.state === "hover" ? r.name : null;
     if (S.manual[g][i]) return;
@@ -481,6 +551,8 @@ async function feed(bmp, info){
   } catch (e) { console.log("recog error", e); }
   finally { rgBusy = false; if (bmp.close) bmp.close(); }
 }
+// 앱이 매번 보내는 상태 (밴픽 화면이 아닐 때도)
+window.onCapStatus = (st) => { const was = S.auto.cap && Date.now() - S.auto.capAt < 6000; S.auto.cap = st; S.auto.capAt = Date.now(); if (!was) softRender(true); };
 // 안드로이드 앱이 1~2초마다 부른다: onFrame("data:image/jpeg;base64,...", {cropW, cropH, screenH, ocr})
 window.onFrame = async (dataUrl, info) => {
   if (rgBusy) return "busy";
