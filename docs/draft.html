@@ -127,6 +127,7 @@
 <header>
   <h1>⚔️ 밴픽 추천</h1>
   <a href="./" id="backlink">전적</a>
+  <a href="power.html" id="powerlink">랭킹</a>
   <div class="info" id="info">불러오는 중…</div>
 </header>
 <div class="tabs">
@@ -146,7 +147,7 @@ const MODE_KO = {gemGrab:"젬 그랩",brawlBall:"브롤 볼",heist:"하이스트
 const PEOPLE = [["", "없음"], ["#2PV2RV29CC","나 (마두리)"], ["#2GVCURJVU0","강강민민규규"], ["#JGPCGC","영진"]];
 const params = new URLSearchParams(location.search);
 if (params.get("compact")) document.body.classList.add("compact");
-if (params.get("app")) document.getElementById("backlink").style.display = "none";
+if (params.get("app")) { document.getElementById("backlink").style.display = "none"; document.getElementById("powerlink").style.display = "none"; }
 
 const store = {
   get(k, d){ try{ const v = localStorage.getItem("draft:"+k); return v===null? d : JSON.parse(v); }catch(e){ return d; } },

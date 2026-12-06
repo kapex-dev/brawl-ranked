@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>파워 랭킹</title>
+<meta name="theme-color" content="#0f1117">
+<style>
+  :root{
+    --bg:#0f1117; --panel:#171a23; --panel2:#1e2230; --line:#2a2f40;
+    --text:#e8eaf0; --muted:#8b91a5; --win:#3ecf8e; --lose:#f0566a; --accent:#f5b83d;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 "Pretendard","Malgun Gothic",system-ui,sans-serif}
+  header{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+  header h1{font-size:16px;margin:0;white-space:nowrap}
+  header a{color:var(--muted);font-size:12px;text-decoration:none;border:1px solid var(--line);padding:3px 8px;border-radius:6px}
+  header .info{color:var(--muted);font-size:11px;margin-left:auto;text-align:right}
+  main{padding:10px 14px 40px;max-width:900px;margin:0 auto}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px}
+  .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .lbl{color:var(--muted);font-size:12px;width:34px;flex:none}
+  .chip{background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:4px 10px;cursor:pointer;font-size:12px;user-select:none}
+  .chip.on{border-color:var(--accent);color:var(--accent)}
+  select{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit;max-width:100%}
+  .muted{color:var(--muted)} .small{font-size:11px}
+  .note{color:var(--muted);font-size:12px;line-height:1.5}
+  .list{display:flex;flex-direction:column;gap:4px}
+  .item{display:grid;grid-template-columns:26px 34px 28px 40px minmax(0,1fr) 88px 60px;gap:8px;align-items:center;padding:6px 8px;border-radius:10px;background:var(--panel)}
+  .rk{color:var(--muted);font-weight:700;text-align:right;font-size:12px}
+  .tier{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;font-weight:800;font-size:13px;color:#0f1117}
+  .t-S{background:#ff6b6b} .t-A{background:#f5b83d} .t-B{background:#3ecf8e} .t-C{background:#7aa2f7} .t-D{background:#6b7280}
+  .item img{width:40px;height:40px;border-radius:8px;background:var(--panel2)}
+  .nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sub{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .warn{color:var(--accent)}
+  .adj{font-weight:800;font-size:15px;text-align:right}
+  .bar{height:4px;background:var(--panel2);border-radius:2px;overflow:hidden;margin-top:3px}
+  .bar>div{height:100%}
+  .raw{text-align:right;font-size:12px;color:var(--muted);line-height:1.3}
+  .hd{display:grid;grid-template-columns:26px 34px 28px 40px minmax(0,1fr) 88px 60px;gap:8px;padding:0 8px 4px;font-size:11px;color:var(--muted)}
+  .hd span:nth-child(6),.hd span:nth-child(7){text-align:right}
+  .mv{font-size:11px;font-weight:700;white-space:nowrap}
+  .mv.up{color:var(--win)} .mv.down{color:var(--lose)} .mv.same{color:#6b7280} .mv.new{color:var(--accent);font-size:10px}
+  .fresh{color:var(--win)}
+  @media (max-width:420px){
+    .item,.hd{grid-template-columns:20px 30px 24px 34px minmax(0,1fr) 70px 50px;gap:5px}
+    .item img{width:34px;height:34px}
+    .adj{font-size:14px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>📊 파워 랭킹</h1>
+  <a href="draft.html">밴픽</a>
+  <a href="./">전적</a>
+  <div class="info" id="info">불러오는 중…</div>
+</header>
+<main id="app"><div class="card">모델 불러오는 중…</div></main>
+
+<script>
+"use strict";
+const BASE = "https://raw.githubusercontent.com/kapex-dev/brawl-ranked/meta-data/";
+const ICON = id => `https://cdn.brawlify.com/brawlers/borderless/${id}.png`;
+const MODE_KO = {gemGrab:"젬 그랩",brawlBall:"브롤 볼",heist:"하이스트",bounty:"바운티",hotZone:"핫 존",knockout:"녹아웃"};
+const ROLE_ORDER = ["대미지 딜러","탱커","저격수","투척수","컨트롤러","어쌔신","서포터"];
+const MIN_GAMES = 30;          // 전체 판수가 이보다 적으면 랭킹에서 뺌
+const LOW = 60;                // 이 범위(모드·맵) 판수가 이보다 적으면 "표본 적음"
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const sig = z => 1 / (1 + Math.exp(-z));
+const st = { get(k,d){ try{ const v = localStorage.getItem("power:"+k); return v===null ? d : JSON.parse(v); }catch(e){ return d; } },
+             set(k,v){ try{ localStorage.setItem("power:"+k, JSON.stringify(v)); }catch(e){} } };
+
+let M, RAW, NK, PREV = null, ids = {}, ko = {};
+const S = { mode: st.get("mode", ""), map: st.get("map", ""), role: "", sort: "adj", hideLow: st.get("hideLow", false) };
+
+const bName = x => ko[x] || x;
+const mapKo = m => (NK.maps || {})[m] || m;
+
+// 보정 점수: 모델의 브롤러 강함(+모드, +맵 보정). 팀원·상대·랭크 차이는 학습 때 이미 따로 빠져 있음
+function score(x){
+  const mode = S.map ? (M.maps[S.map] || {}).mode : S.mode;
+  return (M.base[x] || 0) + (mode ? ((M.mode[mode] || {})[x] || 0) : 0) + (S.map ? ((M.map[S.map] || {})[x] || 0) : 0);
+}
+function rawOf(x){
+  const t = S.map ? (RAW.map[S.map] || {}) : S.mode ? (RAW.mode[S.mode] || {}) : RAW.all;
+  return t[x] || [0, 0];
+}
+
+// 24시간 전(쌓이는 중이면 가장 오래된) 순위
+function prevRank(x){
+  if (!PREV) return null;
+  const arr = S.map ? (PREV.map || {})[S.map] : S.mode ? (PREV.mode || {})[S.mode] : PREV.all;
+  const i = (PREV.names || []).indexOf(x);
+  return arr && i >= 0 ? arr[i] : null;
+}
+function moveCell(o){
+  if (!PREV) return `<span class="mv same">━</span>`;
+  const p = prevRank(o.x);
+  if (p == null) return `<span class="mv new">NEW</span>`;
+  const d = p - o.rank;
+  return d > 0 ? `<span class="mv up">▲${d}</span>` : d < 0 ? `<span class="mv down">▼${-d}</span>` : `<span class="mv same">━</span>`;
+}
+function prevLabel(){
+  if (!PREV) return "";
+  const h = Math.round((new Date(M.generated_at) - new Date(PREV.t)) / 36e5);
+  return h >= 23 ? "24시간 전 대비" : h >= 1 ? `${h}시간 전 대비 (24시간치 쌓는 중)` : "순위 변동은 기록이 쌓이면 표시돼";
+}
+
+function rows(){
+  const all = Object.keys(M.games).filter(x => M.games[x] >= MIN_GAMES);
+  const sc = all.map(x => [x, score(x), rawOf(x)]);
+  // 이 범위에서 많이 쓰인 만큼 가중한 평균을 0으로 → "평균적인 브롤러 대신 들어가면" 승률
+  let w = 0, s = 0;
+  for (const [, v, r] of sc) { const k = Math.max(r[0], 1); w += k; s += k * v; }
+  const mean = w ? s / w : 0;
+  let out = sc.map(([x, v, r]) => ({ x, adj: sig(v - mean), g: r[0], wr: r[0] ? r[1] / r[0] : null, role: (M.roles || {})[x] || "" }));
+  // 티어는 역할 필터와 상관없이 전체 안에서의 위치로
+  const sorted = [...out].sort((a, b) => b.adj - a.adj), n = sorted.length;
+  sorted.forEach((o, i) => { const q = i / n; o.tier = q < .1 ? "S" : q < .3 ? "A" : q < .7 ? "B" : q < .9 ? "C" : "D"; o.rank = i + 1; });
+  if (S.role) out = out.filter(o => o.role === S.role);
+  if (S.hideLow) out = out.filter(o => o.g >= LOW);
+  const key = { adj: o => -o.adj, raw: o => -(o.wr ?? 0), games: o => -o.g }[S.sort];
+  return out.sort((a, b) => key(a) - key(b));
+}
+
+function render(){
+  const modes = [...new Set(Object.values(M.maps).map(m => m.mode))].sort((a, b) => (MODE_KO[a] || a).localeCompare(MODE_KO[b] || b));
+  const maps = Object.entries(M.maps).filter(([, v]) => !S.mode || v.mode === S.mode).sort((a, b) => b[1].games - a[1].games);
+  const roles = ROLE_ORDER.filter(r => Object.values(M.roles || {}).includes(r));
+  const list = rows();
+  const scope = S.map ? `${mapKo(S.map)} (${MODE_KO[M.maps[S.map].mode] || ""})` : S.mode ? MODE_KO[S.mode] || S.mode : "전체 모드";
+  const lowN = list.filter(o => o.g < LOW).length;
+
+  document.getElementById("app").innerHTML = `
+  <div class="card">
+    <div class="row" style="margin-bottom:6px"><span class="lbl">모드</span>
+      <span class="chip ${!S.mode ? "on" : ""}" data-mode="">전체</span>
+      ${modes.map(m => `<span class="chip ${S.mode === m ? "on" : ""}" data-mode="${m}">${MODE_KO[m] || m}</span>`).join("")}</div>
+    <div class="row" style="margin-bottom:6px"><span class="lbl">맵</span>
+      <select id="mapSel"><option value="">${S.mode ? "이 모드 전체" : "맵 전체"}</option>
+        ${maps.map(([k, v]) => `<option value="${esc(k)}" ${S.map === k ? "selected" : ""}>${esc(mapKo(k))}${S.mode ? "" : " · " + (MODE_KO[v.mode] || v.mode)} (${v.games.toLocaleString()}판)</option>`).join("")}
+      </select></div>
+    <div class="row" style="margin-bottom:6px"><span class="lbl">역할</span>
+      <span class="chip ${!S.role ? "on" : ""}" data-role="">전체</span>
+      ${roles.map(r => `<span class="chip ${S.role === r ? "on" : ""}" data-role="${r}">${r}</span>`).join("")}</div>
+    <div class="row"><span class="lbl">정렬</span>
+      ${[["adj","보정 승률"],["raw","실제 승률"],["games","판수"]].map(([k, l]) => `<span class="chip ${S.sort === k ? "on" : ""}" data-sort="${k}">${l}</span>`).join("")}
+      <span class="chip ${S.hideLow ? "on" : ""}" id="hideLow">표본 적은 브롤러 숨기기</span></div>
+  </div>
+
+  <div class="note" style="margin:0 2px 8px">
+    <b style="color:var(--text)">${esc(scope)}</b> · ${list.length}명 · ${prevLabel()}${fresh ? ` · <span class="fresh">● 방금 업데이트됨</span>` : ""}${lowN && !S.hideLow ? ` · <span class="warn">⚠ ${lowN}명은 이 범위 판수가 ${LOW}판 미만</span>` : ""}<br>
+    <b style="color:var(--text)">보정 승률</b> = 평균적인 팀원·상대, 같은 랭크끼리 붙었을 때 이 브롤러가 평균 브롤러 대신 들어가면 기대되는 승률이야.
+    판수가 적으면 50% 쪽으로 당겨져서, 몇 판 운 좋게 이긴 브롤러가 위로 튀지 않아.
+  </div>
+
+  <div class="hd"><span>#</span><span>변동</span><span>티어</span><span></span><span>브롤러</span><span>보정 승률</span><span>실제</span></div>
+  <div class="list">${list.map((o, i) => {
+    const d = o.adj - .5, col = d >= 0 ? "var(--win)" : "var(--lose)";
+    const w = Math.min(Math.abs(d) / .12, 1) * 50;
+    return `<div class="item">
+      <span class="rk">${S.sort === "adj" ? o.rank : i + 1}</span>
+      ${moveCell(o)}
+      <span class="tier t-${o.tier}">${o.tier}</span>
+      <img src="${ids[o.x] ? ICON(ids[o.x]) : ""}" alt="" loading="lazy">
+      <div style="min-width:0"><div class="nm">${esc(bName(o.x))}</div><div class="sub">${esc(o.role)}${o.g < LOW ? ` · <span class="warn">표본 적음</span>` : ""}</div></div>
+      <div><div class="adj" style="color:${col}">${(o.adj * 100).toFixed(1)}%</div>
+        <div class="bar"><div style="margin-left:${d >= 0 ? 50 : 50 - w}%;width:${w}%;background:${col}"></div></div></div>
+      <div class="raw">${o.wr === null ? "-" : (o.wr * 100).toFixed(1) + "%"}<br><span class="small">${o.g.toLocaleString()}판</span></div>
+    </div>`; }).join("")}</div>
+
+  <div class="note" style="margin-top:10px">전설 1~마스터 3 경기만 사용 · 최근 ${M.filter?.window_days ?? 14}일 · 티어는 이 범위 안에서 상위 10% S, 다음 20% A, 가운데 40% B, 다음 20% C, 하위 10% D.</div>`;
+
+  document.querySelectorAll("[data-mode]").forEach(el => el.onclick = () => {
+    S.mode = el.dataset.mode; if (S.map && M.maps[S.map]?.mode !== S.mode) S.map = ""; save(); render(); });
+  document.getElementById("mapSel").onchange = e => { S.map = e.target.value; if (S.map) S.mode = M.maps[S.map].mode; save(); render(); };
+  document.querySelectorAll("[data-role]").forEach(el => el.onclick = () => { S.role = el.dataset.role; render(); });
+  document.querySelectorAll("[data-sort]").forEach(el => el.onclick = () => { S.sort = el.dataset.sort; render(); });
+  document.getElementById("hideLow").onclick = () => { S.hideLow = !S.hideLow; save(); render(); };
+}
+function save(){ st.set("mode", S.mode); st.set("map", S.map); st.set("hideLow", S.hideLow); }
+
+let fresh = false;
+async function load(first){
+  const [m, raw, prev, nk, d] = await Promise.all([
+    fetch(BASE + "model.json", {cache: "no-cache"}).then(r => r.json()),
+    fetch(BASE + "raw.json", {cache: "no-cache"}).then(r => r.json()),
+    fetch(BASE + "power_prev.json", {cache: "no-cache"}).then(r => r.ok ? r.json() : null).catch(() => null),
+    NK ? NK : fetch("names_ko.json").then(r => r.json()),
+    first ? fetch("data.json").then(r => r.json()).catch(() => ({})) : null,
+  ]);
+  if (!first && M && m.generated_at === M.generated_at) return;      // 바뀐 게 없으면 그대로
+  fresh = !first;
+  M = m; RAW = raw; PREV = prev; NK = nk;
+  if (d) { ids = d.brawler_ids || {}; for (const [name, id] of Object.entries(ids)) ko[name] = (NK.brawlers_by_id || {})[id] || name; }
+  if (S.map && !M.maps[S.map]) S.map = "";
+  const t = new Date(M.generated_at);
+  document.getElementById("info").innerHTML = `${t.toLocaleString("ko-KR", {month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit"})} 기준<br>${M.matches.toLocaleString()}판`;
+  render();
+  if (fresh) setTimeout(() => { fresh = false; render(); }, 60000);
+}
+load(true).catch(e => {
+  document.getElementById("app").innerHTML = `<div class="card">데이터를 못 불러왔어: ${esc(e.message)}<br><span class="muted small">처음 만든 직후면 다음 학습(최대 30분)이 끝나야 생겨.</span></div>`;
+});
+// 학습은 30분마다 → 5분마다 확인해서 새 모델이면 바로 반영 (탭이 보일 때만)
+setInterval(() => { if (!document.hidden) load(false).catch(() => {}); }, 5 * 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && M) load(false).catch(() => {}); });
+</script>
+</body>
+</html>
