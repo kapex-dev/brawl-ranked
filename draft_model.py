@@ -287,7 +287,54 @@ def train():
     STORE.mkdir(parents=True, exist_ok=True)
     with open(MODEL_PATH, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
+
+    # 파워 랭킹 페이지용 쌩 전적 (보정값과 나란히 보여 주려고): [판수, 승수]
+    raw = {"all": {}, "mode": {}, "map": {}}
+    def bump(d, x, won):
+        g = d.setdefault(x, [0, 0]); g[0] += 1; g[1] += 1 if won else 0
+    for m in rows:
+        for team, won in ((m["a"], m["w"] == 1), (m["b"], m["w"] == 0)):
+            for x in team:
+                bump(raw["all"], x, won)
+                bump(raw["mode"].setdefault(m["mode"], {}), x, won)
+                bump(raw["map"].setdefault(m["map"], {}), x, won)
+    with open(STORE / "raw.json", "w", encoding="utf-8") as f:
+        json.dump(raw, f, ensure_ascii=False, separators=(",", ":"))
+    write_power_history(out)
     print(f"train: matches={len(rows)} l2={chosen} val={val_metrics} base_only={base_metrics}")
+
+
+def write_power_history(model, keep_hours=30, every_min=55, compare_hours=24, min_games=30):
+    """파워 랭킹 순위 기록. 1시간마다 한 장씩 남기고, 24시간 전 기록을 비교 기준(power_prev.json)으로 낸다.
+    순위 = 보정 점수(base+모드+맵) 순서. 페이지와 같은 기준(전체 판수 30판 이상)."""
+    names = sorted(x for x, g in model["games"].items() if g >= min_games)
+    mode_of = {k: v["mode"] for k, v in model["maps"].items()}
+    def ranks(mode=None, mp=None):
+        sc = {x: model["base"].get(x, 0) + (model["mode"].get(mode, {}).get(x, 0) if mode else 0)
+                 + (model["map"].get(mp, {}).get(x, 0) if mp else 0) for x in names}
+        order = sorted(names, key=lambda x: -sc[x])
+        pos = {x: i + 1 for i, x in enumerate(order)}
+        return [pos[x] for x in names]
+    now = dt.datetime.now(dt.timezone.utc)
+    snap = {"t": now.isoformat(timespec="seconds"), "names": names, "all": ranks(),
+            "mode": {m: ranks(m) for m in sorted(set(mode_of.values()))},
+            "map": {k: ranks(mode_of[k], k) for k in sorted(mode_of)}}
+    path = STORE / "power_hist.json"
+    try:
+        hist = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        hist = []
+    ts = lambda h: dt.datetime.fromisoformat(h["t"])
+    hist = [h for h in hist if now - ts(h) <= dt.timedelta(hours=keep_hours)]
+    if not hist or now - ts(hist[-1]) >= dt.timedelta(minutes=every_min):
+        hist.append(snap)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(hist, f, ensure_ascii=False, separators=(",", ":"))
+    # 비교 기준: 24시간 전 이전 것 중 가장 최근, 없으면 가장 오래된 것
+    older = [h for h in hist if now - ts(h) >= dt.timedelta(hours=compare_hours)]
+    base = older[-1] if older else hist[0]
+    with open(STORE / "power_prev.json", "w", encoding="utf-8") as f:
+        json.dump(base, f, ensure_ascii=False, separators=(",", ":"))
 
 
 # ---------------------------------------------------------------- 추천
