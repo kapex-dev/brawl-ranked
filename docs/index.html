@@ -68,11 +68,15 @@
   .empty{color:var(--muted);padding:30px;text-align:center}
   .warn{background:#3d1d22;border:1px solid #6b2a35;color:#ffb3bd;padding:10px 14px;border-radius:10px;margin-bottom:14px}
   .log{font-size:12px;color:var(--muted)} .log div{padding:3px 0;border-bottom:1px dashed var(--line)}
+  .xlinks{display:flex;gap:6px;flex:none}
+  .xlinks a{color:#8b91a5;font-size:12px;text-decoration:none;border:1px solid #2a2f40;padding:3px 8px;border-radius:6px;white-space:nowrap}
+  .xlinks a:hover{color:#e8eaf0}
 </style>
 </head>
 <body>
 <header>
   <h1>⚔️ 경쟁전 전적</h1>
+  <nav class="xlinks"><a href="draft.html">밴픽</a><a href="power.html">랭킹</a></nav>
   <div class="tabs" id="tabs"></div>
   <div class="status"><span id="status"></span><button class="btn" id="refresh">새로고침</button></div>
 </header>
