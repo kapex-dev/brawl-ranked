@@ -1,0 +1,34 @@
+{"t":"20261209T123003.000Z","mode":"bounty","map":"Layer Cake","map_id":15000082,"a":["LILY","PEARL","RICO"],"b":["MINA","GRAY","MANDY"],"ra":[18,18,18],"rb":[18,18,18],"w":0}
+{"t":"20261209T122746.000Z","mode":"bounty","map":"Layer Cake","map_id":15000082,"a":["LILY","PEARL","RICO"],"b":["MINA","GRAY","MANDY"],"ra":[18,18,18],"rb":[18,18,18],"w":0}
+{"t":"20261209T122528.000Z","mode":"bounty","map":"Layer Cake","map_id":15000082,"a":["LILY","PEARL","RICO"],"b":["MINA","GRAY","MANDY"],"ra":[18,18,18],"rb":[18,18,18],"w":1}
+{"t":"20261209T121521.000Z","mode":"knockout","map":"Belle's Rock","map_id":15000368,"a":["BROCK","BELLE","RICO"],"b":["GRAY","PIPER","GUS"],"ra":[18,18,18],"rb":[18,18,18],"w":0}
+{"t":"20261209T121149.000Z","mode":"knockout","map":"Belle's Rock","map_id":15000368,"a":["BROCK","BELLE","RICO"],"b":["GRAY","PIPER","GUS"],"ra":[18,18,18],"rb":[18,18,18],"w":1}
+{"t":"20261209T120912.000Z","mode":"knockout","map":"Belle's Rock","map_id":15000368,"a":["BROCK","BELLE","RICO"],"b":["GRAY","PIPER","GUS"],"ra":[18,18,18],"rb":[18,18,18],"w":0}
+{"t":"20261209T170738.000Z","mode":"heist","map":"Bridge Too Far","map_id":15000072,"a":["EVE","MELODIE","AMBER"],"b":["NORI","COLT","8-BIT"],"ra":[18,18,18],"rb":[17,17,18],"w":0}
+{"t":"20261209T170518.000Z","mode":"heist","map":"Bridge Too Far","map_id":15000072,"a":["EVE","MELODIE","AMBER"],"b":["NORI","COLT","8-BIT"],"ra":[18,18,18],"rb":[17,17,18],"w":0}
+{"t":"20261209T170205.000Z","mode":"gemGrab","map":"Gem Fort","map_id":15000010,"a":["EDGAR","BIBI","JANET"],"b":["SHADE","SURGE","CHESTER"],"ra":[18,18,18],"rb":[19,18,19],"w":0}
+{"t":"20261209T165925.000Z","mode":"gemGrab","map":"Gem Fort","map_id":15000010,"a":["EDGAR","BIBI","JANET"],"b":["SHADE","SURGE","CHESTER"],"ra":[18,18,18],"rb":[19,18,19],"w":0}
+{"t":"20261209T165533.000Z","mode":"hotZone","map":"Parallel Plays","map_id":15000293,"a":["EDGAR","THUNDER FROGS","CORDELIUS"],"b":["STU","CHESTER","JUJU"],"ra":[18,19,19],"rb":[19,19,19],"w":0}
+{"t":"20261209T165349.000Z","mode":"hotZone","map":"Parallel Plays","map_id":15000293,"a":["EDGAR","THUNDER FROGS","CORDELIUS"],"b":["STU","CHESTER","JUJU"],"ra":[18,19,19],"rb":[19,19,19],"w":0}
+{"t":"20261209T164909.000Z","mode":"brawlBall","map":"Center Stage","map_id":15000132,"a":["RICO","MELODIE","VINCE"],"b":["GALE","COLT","BO"],"ra":[18,18,17],"rb":[18,18,18],"w":0}
+{"t":"20261209T164629.000Z","mode":"brawlBall","map":"Center Stage","map_id":15000132,"a":["RICO","MELODIE","VINCE"],"b":["GALE","COLT","BO"],"ra":[18,18,17],"rb":[18,18,18],"w":1}
+{"t":"20261209T164403.000Z","mode":"brawlBall","map":"Center Stage","map_id":15000132,"a":["RICO","MELODIE","VINCE"],"b":["GALE","COLT","BO"],"ra":[18,18,17],"rb":[18,18,18],"w":0}
+{"t":"20261209T163901.000Z","mode":"knockout","map":"Belle's Rock","map_id":15000368,"a":["EDGAR","GRAY","RICO"],"b":["MR. P","GUS","PIPER"],"ra":[18,17,18],"rb":[17,18,18],"w":1}
+{"t":"20261209T163742.000Z","mode":"knockout","map":"Belle's Rock","map_id":15000368,"a":["EDGAR","GRAY","RICO"],"b":["MR. P","GUS","PIPER"],"ra":[18,17,18],"rb":[17,18,18],"w":1}
+{"t":"20261209T163532.000Z","mode":"knockout","map":"Belle's Rock","map_id":15000368,"a":["EDGAR","GRAY","RICO"],"b":["MR. P","GUS","PIPER"],"ra":[18,17,18],"rb":[17,18,18],"w":0}
+{"t":"20261209T161119.000Z","mode":"heist","map":"Hot Potato","map_id":15000053,"a":["EDGAR","BROCK","8-BIT"],"b":["LOU","COLETTE","GRIFF"],"ra":[18,17,17],"rb":[17,17,17],"w":1}
+{"t":"20261209T160932.000Z","mode":"heist","map":"Hot Potato","map_id":15000053,"a":["EDGAR","BROCK","8-BIT"],"b":["LOU","COLETTE","GRIFF"],"ra":[18,17,17],"rb":[17,17,17],"w":1}
+{"t":"20261209T043240.000Z","mode":"brawlBall","map":"Center Stage","map_id":15000132,"a":["LOU","EDGAR","CHESTER"],"b":["CARL","STU","AMBER"],"ra":[18,18,18],"rb":[18,18,18],"w":1}
+{"t":"20261209T043028.000Z","mode":"brawlBall","map":"Center Stage","map_id":15000132,"a":["LOU","EDGAR","CHESTER"],"b":["CARL","STU","AMBER"],"ra":[18,18,18],"rb":[18,18,18],"w":1}
+{"t":"20261209T042807.000Z","mode":"brawlBall","map":"Center Stage","map_id":15000132,"a":["LOU","EDGAR","CHESTER"],"b":["CARL","STU","AMBER"],"ra":[18,18,18],"rb":[18,18,18],"w":0}
+{"t":"20261209T040616.000Z","mode":"knockout","map":"Out in the Open","map_id":15000548,"a":["KENJI","PIPER","GRAY"],"b":["EVE","MR. P","ANGELO"],"ra":[18,18,18],"rb":[18,18,18],"w":1}
+{"t":"20261209T040339.000Z","mode":"knockout","map":"Out in the Open","map_id":15000548,"a":["KENJI","PIPER","GRAY"],"b":["EVE","MR. P","ANGELO"],"ra":[18,18,18],"rb":[18,18,18],"w":0}
+{"t":"20261209T040136.000Z","mode":"knockout","map":"Out in the Open","map_id":15000548,"a":["KENJI","PIPER","GRAY"],"b":["EVE","MR. P","ANGELO"],"ra":[18,18,18],"rb":[18,18,18],"w":1}
+{"t":"20261209T035005.000Z","mode":"knockout","map":"Belle's Rock","map_id":15000368,"a":["MELODIE","BROCK","RICO"],"b":["GIGI","NAJIA","PIPER"],"ra":[18,17,18],"rb":[18,18,18],"w":0}
+{"t":"20261209T034729.000Z","mode":"knockout","map":"Belle's Rock","map_id":15000368,"a":["MELODIE","BROCK","RICO"],"b":["GIGI","NAJIA","PIPER"],"ra":[18,17,18],"rb":[18,18,18],"w":0}
+{"t":"20261209T191811.000Z","mode":"bounty","map":"Dry Season","map_id":15000083,"a":["COLT","SPIKE","PIPER"],"b":["EDGAR","VINCE","SPROUT"],"ra":[19,19,18],"rb":[19,18,19],"w":0}
+{"t":"20261209T191552.000Z","mode":"bounty","map":"Dry Season","map_id":15000083,"a":["COLT","SPIKE","PIPER"],"b":["EDGAR","VINCE","SPROUT"],"ra":[19,19,18],"rb":[19,18,19],"w":0}
+{"t":"20261209T191811.000Z","mode":"bounty","map":"Dry Season","map_id":15000083,"a":["COLT","SPIKE","PIPER"],"b":["EDGAR","VINCE","SPROUT"],"ra":[19,19,18],"rb":[19,18,19],"w":0}
+{"t":"20261209T191552.000Z","mode":"bounty","map":"Dry Season","map_id":15000083,"a":["COLT","SPIKE","PIPER"],"b":["EDGAR","VINCE","SPROUT"],"ra":[19,19,18],"rb":[19,18,19],"w":0}
+{"t":"20261209T191811.000Z","mode":"bounty","map":"Dry Season","map_id":15000083,"a":["COLT","SPIKE","PIPER"],"b":["EDGAR","VINCE","SPROUT"],"ra":[19,19,18],"rb":[19,18,19],"w":0}
+{"t":"20261209T191552.000Z","mode":"bounty","map":"Dry Season","map_id":15000083,"a":["COLT","SPIKE","PIPER"],"b":["EDGAR","VINCE","SPROUT"],"ra":[19,19,18],"rb":[19,18,19],"w":0}
